@@ -1,0 +1,372 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants/app_colors.dart';
+import '../../data/models/examination_model.dart';
+import '../../data/models/patient_model.dart';
+import '../../data/repositories/examination_repository.dart';
+import '../../data/repositories/doctor_repository.dart';
+import '../../core/utils/pdf_generator.dart';
+import 'add_edit_patient_screen.dart';
+import '../examinations/new_examination_screen.dart';
+import '../examinations/examination_details_screen.dart';
+
+class PatientDetailsScreen extends StatefulWidget {
+  final PatientModel patient;
+  PatientDetailsScreen({super.key, required this.patient});
+
+  @override
+  State<PatientDetailsScreen> createState() => _PatientDetailsScreenState();
+}
+
+class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      context.read<ExaminationRepository>().loadForPatient(widget.patient.id!);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final examRepo = context.watch<ExaminationRepository>();
+    final p = widget.patient;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text(p.fullName, style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700)),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              final docRepo = context.read<DoctorRepository>();
+              await docRepo.loadDoctor();
+              await PdfGenerator.printPatientDetails(p, docRepo.doctor);
+            },
+            icon: Icon(Icons.print_outlined, color: Colors.white, size: 16),
+            label: Text('طباعة', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13)),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => NewExaminationScreen(patient: p)),
+            ).then((_) => context.read<ExaminationRepository>().loadForPatient(p.id!)),
+            icon: Icon(Icons.add_circle_outline, color: Colors.white, size: 16),
+            label: Text('فحص جديد', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13)),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => AddEditPatientScreen(patient: p)),
+            ),
+            icon: Icon(Icons.edit_outlined, color: Colors.white, size: 16),
+            label: Text('تعديل', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13)),
+          ),
+          SizedBox(width: 8),
+        ],
+      ),
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // معلومات المريض
+          SizedBox(
+            width: 320,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(16),
+              child: Column(
+                children: [
+                  _patientCard(p),
+                  SizedBox(height: 12),
+                  _medicalCard(p),
+                ],
+              ),
+            ),
+          ),
+          // الفحوصات
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  color: Colors.white,
+                  padding: EdgeInsets.fromLTRB(20, 16, 20, 16),
+                  child: Row(
+                    children: [
+                      Icon(Icons.medical_services_outlined, color: AppColors.primary, size: 20),
+                      SizedBox(width: 8),
+                      Text(
+                        'سجل الفحوصات',
+                        style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w700),
+                      ),
+                      Spacer(),
+                      Container(
+                        padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryVeryLight,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          '${examRepo.examinations.length} فحص',
+                          style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: examRepo.isLoading
+                      ? Center(child: CircularProgressIndicator())
+                      : examRepo.examinations.isEmpty
+                          ? _buildNoExams(p)
+                          : ListView.separated(
+                              padding: EdgeInsets.all(16),
+                              itemCount: examRepo.examinations.length,
+                              separatorBuilder: (_, __) => SizedBox(height: 8),
+                              itemBuilder: (_, i) => _examCard(examRepo.examinations[i], p),
+                            ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _patientCard(PatientModel p) {
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))],
+      ),
+      child: Column(
+        children: [
+          CircleAvatar(
+            radius: 36,
+            backgroundColor: AppColors.primaryVeryLight,
+            child: Text(
+              p.fullName.isNotEmpty ? p.fullName[0] : '؟',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 28, fontWeight: FontWeight.w700, color: AppColors.primary),
+            ),
+          ),
+          SizedBox(height: 12),
+          Text(p.fullName, style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700)),
+          if (p.bloodGroup?.isNotEmpty == true)
+            Container(
+              margin: EdgeInsets.only(top: 4),
+              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(color: AppColors.danger.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
+              child: Text('الزمرة: ${p.bloodGroup}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w700)),
+            ),
+          SizedBox(height: 12),
+          Divider(),
+          SizedBox(height: 8),
+          _infoRow(Icons.cake_outlined, 'العمر', p.ageDisplay),
+          _infoRow(Icons.person_outline, 'الجنس', p.gender),
+          if (p.occupation?.isNotEmpty == true)
+            _infoRow(Icons.work_outline, 'المهنة', p.occupation!),
+          _infoRow(Icons.phone, 'الجوال', p.phone),
+          if (p.alternatePhone?.isNotEmpty == true)
+            _infoRow(Icons.phone_outlined, 'رقم بديل', p.alternatePhone!),
+          if (p.email?.isNotEmpty == true)
+            _infoRow(Icons.email_outlined, 'البريد', p.email!),
+          if (p.address?.isNotEmpty == true)
+            _infoRow(Icons.location_on_outlined, 'العنوان', p.address!),
+        ],
+      ),
+    );
+  }
+
+  Widget _medicalCard(PatientModel p) {
+    final hasData = (p.chronicDiseases?.isNotEmpty == true) ||
+        (p.drugAllergies?.isNotEmpty == true) ||
+        (p.surgicalHistory?.isNotEmpty == true) ||
+        (p.familyHistory?.isNotEmpty == true);
+    if (!hasData) return SizedBox.shrink();
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.medical_information_outlined, color: AppColors.primary, size: 18),
+              SizedBox(width: 8),
+              Text('التاريخ الطبي', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w700)),
+            ],
+          ),
+          SizedBox(height: 12),
+          if (p.chronicDiseases?.isNotEmpty == true)
+            _medicalSection('الأمراض المزمنة', p.chronicDiseases!, AppColors.danger),
+          if (p.drugAllergies?.isNotEmpty == true)
+            _medicalSection('الحساسية الدوائية', p.drugAllergies!, AppColors.warning),
+          if (p.surgicalHistory?.isNotEmpty == true)
+            _medicalSection('السوابق الجراحية', p.surgicalHistory!, AppColors.info),
+          if (p.familyHistory?.isNotEmpty == true)
+            _medicalSection('التاريخ العائلي', p.familyHistory!, AppColors.textSecondary),
+        ],
+      ),
+    );
+  }
+
+  Widget _medicalSection(String label, String value, Color color) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w600, color: color)),
+          SizedBox(height: 4),
+          Container(
+            width: double.infinity,
+            padding: EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.05),
+              borderRadius: BorderRadius.circular(6),
+              border: Border(right: BorderSide(color: color, width: 3)),
+            ),
+            child: Text(value, style: TextStyle(fontFamily: 'Cairo', fontSize: 13)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(IconData icon, String label, String value) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          Icon(icon, size: 14, color: AppColors.textSecondary),
+          SizedBox(width: 8),
+          Text('$label: ', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
+          Expanded(
+            child: Text(value, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w600)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _examCard(ExaminationModel e, PatientModel p) {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ExaminationDetailsScreen(examination: e, patient: p)),
+      ),
+      child: Container(
+        padding: EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.borderLight),
+          boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 3, offset: Offset(0, 1))],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryVeryLight,
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text(
+                    e.examinationDate.length >= 10 ? e.examinationDate.substring(0, 10) : e.examinationDate,
+                    style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primary),
+                  ),
+                ),
+                SizedBox(width: 8),
+                if (e.diagnosisType?.isNotEmpty == true)
+                  Container(
+                    padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppColors.successLight,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(e.diagnosisType!, style: TextStyle(fontFamily: 'Cairo', fontSize: 11, color: AppColors.success)),
+                  ),
+                Spacer(),
+                Icon(Icons.arrow_forward_ios, size: 12, color: AppColors.textLight),
+              ],
+            ),
+            if (e.chiefComplaint?.isNotEmpty == true) ...[
+              SizedBox(height: 8),
+              Text(e.chiefComplaint!, style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w600)),
+            ],
+            if (e.diagnosisCode?.isNotEmpty == true) ...[
+              SizedBox(height: 4),
+              Text('التشخيص: ${e.diagnosisCode}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
+            ],
+            SizedBox(height: 8),
+            Row(
+              children: [
+                if (e.odUcvaFar?.isNotEmpty == true)
+                  _eyeChip('OD', e.odUcvaFar!, AppColors.odColor),
+                SizedBox(width: 6),
+                if (e.osUcvaFar?.isNotEmpty == true)
+                  _eyeChip('OS', e.osUcvaFar!, AppColors.osColor),
+                SizedBox(width: 6),
+                if (e.iopOd != null)
+                  _eyeChip('IOP-OD', '${e.iopOd!.toInt()}', AppColors.warning),
+                SizedBox(width: 6),
+                if (e.iopOs != null)
+                  _eyeChip('IOP-OS', '${e.iopOs!.toInt()}', AppColors.warning),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _eyeChip(String label, String value, Color color) {
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Text(
+        '$label: $value',
+        style: TextStyle(fontFamily: 'Cairo', fontSize: 11, fontWeight: FontWeight.w600, color: color),
+      ),
+    );
+  }
+
+  Widget _buildNoExams(PatientModel p) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(Icons.medical_services_outlined, size: 64, color: AppColors.textLight),
+          SizedBox(height: 16),
+          Text('لا توجد فحوصات سابقة', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, color: AppColors.textSecondary)),
+          SizedBox(height: 12),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => NewExaminationScreen(patient: p)),
+            ).then((_) => context.read<ExaminationRepository>().loadForPatient(p.id!)),
+            icon: Icon(Icons.add),
+            label: Text('إجراء فحص جديد', style: TextStyle(fontFamily: 'Cairo')),
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -1,0 +1,568 @@
+import 'package:flutter/material.dart';
+import 'package:ophthalmology_clinic/data/repositories/examination_repository.dart';
+import 'package:provider/provider.dart';
+import '../../core/constants/app_colors.dart';
+import '../../core/constants/examination_constants.dart';
+import '../../data/models/examination_model.dart';
+import '../../data/models/patient_model.dart';
+import '../../data/models/prescription_model.dart';
+import '../../data/repositories/prescription_repository.dart';
+import '../../data/repositories/doctor_repository.dart';
+import '../../core/utils/pdf_generator.dart';
+import 'new_examination_screen.dart';
+
+class ExaminationDetailsScreen extends StatefulWidget {
+  final ExaminationModel examination;
+  final PatientModel patient;
+
+  ExaminationDetailsScreen({
+    super.key,
+    required this.examination,
+    required this.patient,
+  });
+
+  @override
+  State<ExaminationDetailsScreen> createState() =>
+      _ExaminationDetailsScreenState();
+}
+
+class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (widget.examination.id != null) {
+        context
+            .read<PrescriptionRepository>()
+            .loadForExamination(widget.examination.id!);
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.examination;
+    final prescriptions = context.watch<PrescriptionRepository>().prescriptions;
+
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        title: Text('تفاصيل الفحص - ${widget.patient.fullName}'),
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 0,
+        actions: [
+          TextButton.icon(
+            onPressed: () async {
+              final docRepo = context.read<DoctorRepository>();
+              await docRepo.loadDoctor();
+              await PdfGenerator.printExaminationDetails(
+                patient: widget.patient,
+                exam: e,
+                prescriptions: prescriptions,
+                doctor: docRepo.doctor,
+              );
+            },
+            icon: Icon(Icons.print_outlined, color: Colors.white, size: 16),
+            label: Text('طباعة',
+                style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+          ),
+          TextButton.icon(
+            onPressed: () => _confirmDelete(context, e.id!),
+            icon: Icon(Icons.delete_outline, color: AppColors.danger, size: 16),
+            label: Text('حذف',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+          TextButton.icon(
+            onPressed: () => Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (_) => NewExaminationScreen(
+                  patient: widget.patient,
+                  existingExam: e,
+                ),
+              ),
+            ),
+            icon: Icon(Icons.edit_outlined, color: Colors.white, size: 16),
+            label: Text('تعديل',
+                style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+          ),
+          SizedBox(width: 8),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // رأس الفحص
+            _buildHeader(e),
+            SizedBox(height: 16),
+            // العيون
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: _buildEyeCard('العين اليمنى (OD)', e, true)),
+                SizedBox(width: 16),
+                Expanded(child: _buildEyeCard('العين اليسرى (OS)', e, false)),
+              ],
+            ),
+            SizedBox(height: 16),
+            // الفحوصات المتخصصة
+            _buildSpecializedCard(e),
+            SizedBox(height: 16),
+            // الروشتة
+            if (prescriptions.isNotEmpty) _buildPrescriptionCard(prescriptions),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(ExaminationModel e) {
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                    color: AppColors.primaryVeryLight,
+                    borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  e.examinationDate.length >= 10
+                      ? e.examinationDate.substring(0, 10)
+                      : e.examinationDate,
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary),
+                ),
+              ),
+              SizedBox(width: 8),
+              if (e.diagnosisType?.isNotEmpty == true)
+                Container(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                      color: AppColors.successLight,
+                      borderRadius: BorderRadius.circular(8)),
+                  child: Text(e.diagnosisType!,
+                      style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          color: AppColors.success,
+                          fontWeight: FontWeight.w600)),
+                ),
+            ],
+          ),
+          if (e.chiefComplaint?.isNotEmpty == true) ...[
+            SizedBox(height: 12),
+            _infoRow('الشكاية', e.chiefComplaint!, Icons.chat_bubble_outline),
+          ],
+          if (e.symptomDuration?.isNotEmpty == true)
+            _infoRow('مدة الأعراض', e.symptomDuration!, Icons.timer_outlined),
+          if (e.diagnosisCode?.isNotEmpty == true)
+            _infoRow('رمز التشخيص', e.diagnosisCode!, Icons.code),
+          if (e.diagnosisNotes?.isNotEmpty == true)
+            _infoRow('ملاحظات التشخيص', e.diagnosisNotes!, Icons.notes),
+          if (e.notes?.isNotEmpty == true)
+            _infoRow('ملاحظات إضافية', e.notes!, Icons.note_alt_outlined),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEyeCard(String title, ExaminationModel e, bool isOd) {
+    final color = isOd ? AppColors.odColor : AppColors.osColor;
+    return Container(
+      padding: EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border(right: BorderSide(color: color, width: 4)),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: color)),
+          Divider(height: 16),
+          _eyeSection('حدة النظر (UCVA)', [
+            _eyeRow('بعيد', isOd ? e.odUcvaFar : e.osUcvaFar),
+            _eyeRow('قريب', isOd ? e.odUcvaNear : e.osUcvaNear),
+          ]),
+          _eyeSection('النظر بالنظارة', [
+            _eyeRow('بعيد', isOd ? e.odPresentingVaFar : e.osPresentingVaFar),
+            _eyeRow('قريب', isOd ? e.odPresentingVaNear : e.osPresentingVaNear),
+          ]),
+          _eyeSection('جهاز الكمبيوتر', [
+            _eyeRow(
+                'الكرة (Sph)',
+                ExaminationConstants.formatSphCyl(
+                    isOd ? e.odAutorefractorSph : e.osAutorefractorSph)),
+            _eyeRow(
+                'الأسطوانة (Cyl)',
+                (isOd ? e.odAutorefractorCyl : e.osAutorefractorCyl)
+                    ?.toStringAsFixed(2)),
+            _eyeRow(
+                'المحور (Axis)',
+                (isOd ? e.odAutorefractorAxis : e.osAutorefractorAxis) != null
+                    ? '${(isOd ? e.odAutorefractorAxis : e.osAutorefractorAxis)!.toInt()}°'
+                    : null),
+          ]),
+          _eyeSection('الوصفة المعتمدة', [
+            _eyeRow(
+                'الكرة (Sph)',
+                ExaminationConstants.formatSphCyl(
+                    isOd ? e.odSubjectiveSph : e.osSubjectiveSph)),
+            _eyeRow(
+                'الأسطوانة (Cyl)',
+                (isOd ? e.odSubjectiveCyl : e.osSubjectiveCyl)
+                    ?.toStringAsFixed(2)),
+            _eyeRow(
+                'المحور (Axis)',
+                (isOd ? e.odSubjectiveAxis : e.osSubjectiveAxis) != null
+                    ? '${(isOd ? e.odSubjectiveAxis : e.osSubjectiveAxis)!.toInt()}°'
+                    : null),
+            _eyeRow(
+                'الإضافة (Add)',
+                (isOd ? e.odAdd : e.osAdd) != null
+                    ? '+${(isOd ? e.odAdd : e.osAdd)!.toStringAsFixed(2)}'
+                    : null),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _eyeSection(String title, List<Widget> rows) {
+    final hasData =
+        rows.any((w) => w is _EyeRowWidget && w.value?.isNotEmpty == true);
+    if (!hasData) return SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(title,
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary)),
+        ),
+        ...rows,
+        SizedBox(height: 4),
+      ],
+    );
+  }
+
+  Widget _eyeRow(String label, String? value) =>
+      _EyeRowWidget(label: label, value: value);
+
+  Widget _buildSpecializedCard(ExaminationModel e) {
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('الفحوصات المتخصصة',
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700)),
+          Divider(height: 16),
+          if (e.iopOd != null || e.iopOs != null) ...[
+            Row(
+              children: [
+                Icon(Icons.compress, size: 16, color: AppColors.primary),
+                SizedBox(width: 6),
+                Text('ضغط العين (IOP)',
+                    style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600)),
+              ],
+            ),
+            SizedBox(height: 6),
+            Row(
+              children: [
+                if (e.iopOd != null) _iopBadge('OD', e.iopOd!.toInt()),
+                SizedBox(width: 12),
+                if (e.iopOs != null) _iopBadge('OS', e.iopOs!.toInt()),
+                SizedBox(width: 12),
+                if (e.iopDevice?.isNotEmpty == true)
+                  Text('| ${e.iopDevice}',
+                      style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          color: AppColors.textSecondary)),
+                if (e.iopTime?.isNotEmpty == true)
+                  Text(' - ${e.iopTime}',
+                      style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          color: AppColors.textSecondary)),
+              ],
+            ),
+            SizedBox(height: 12),
+          ],
+          if (e.cupDiscRatioOd != null || e.cupDiscRatioOs != null) ...[
+            _infoRow(
+                'نسبة الكأس/القرص',
+                'OD: ${e.cupDiscRatioOd?.toStringAsFixed(1) ?? '-'} | OS: ${e.cupDiscRatioOs?.toStringAsFixed(1) ?? '-'}',
+                Icons.circle_outlined),
+          ],
+          if (e.slitLampFindings?.isNotEmpty == true)
+            _infoRow('المصباح الشقي', e.slitLampFindings!,
+                Icons.flashlight_on_outlined),
+          if (e.fundusFindings?.isNotEmpty == true)
+            _infoRow('قاع العين', e.fundusFindings!, Icons.visibility_outlined),
+          if (e.opticDiscOd?.isNotEmpty == true ||
+              e.opticDiscOs?.isNotEmpty == true)
+            _infoRow(
+                'العصب البصري',
+                'OD: ${e.opticDiscOd ?? '-'} | OS: ${e.opticDiscOs ?? '-'}',
+                Icons.hub_outlined),
+          if (e.maculaOd?.isNotEmpty == true || e.maculaOs?.isNotEmpty == true)
+            _infoRow(
+                'اللطخة الصفراء',
+                'OD: ${e.maculaOd ?? '-'} | OS: ${e.maculaOs ?? '-'}',
+                Icons.blur_on_outlined),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPrescriptionCard(List<PrescriptionModel> prescriptions) {
+    return Container(
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [
+          BoxShadow(
+              color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.medication_rounded,
+                  color: AppColors.primary, size: 18),
+              SizedBox(width: 8),
+              Text('الأدوية الموصوفة',
+                  style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700)),
+            ],
+          ),
+          Divider(height: 16),
+          ...prescriptions.asMap().entries.map((entry) {
+            final i = entry.key;
+            final p = entry.value;
+            return Container(
+              margin: EdgeInsets.only(bottom: 8),
+              padding: EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.background,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: AppColors.borderLight),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: AppColors.primary,
+                    child: Text('${i + 1}',
+                        style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
+                  ),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(p.drugName,
+                            style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700)),
+                        if (p.dosage?.isNotEmpty == true)
+                          Text('الجرعة: ${p.dosage}',
+                              style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary)),
+                        if (p.frequency?.isNotEmpty == true)
+                          Text('التكرار: ${p.frequency}',
+                              style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary)),
+                        if (p.duration?.isNotEmpty == true)
+                          Text('المدة: ${p.duration}',
+                              style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary)),
+                        if (p.notes?.isNotEmpty == true)
+                          Text('ملاحظات: ${p.notes}',
+                              style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 11,
+                                  color: AppColors.textLight)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
+  Widget _infoRow(String label, String value, IconData icon) {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 14, color: AppColors.textSecondary),
+          SizedBox(width: 8),
+          Text('$label: ',
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary)),
+          Expanded(
+              child: Text(value,
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12))),
+        ],
+      ),
+    );
+  }
+
+  Widget _iopBadge(String eye, int value) {
+    Color color;
+    if (value <= 20)
+      color = AppColors.iopNormal;
+    else if (value <= 24)
+      color = AppColors.iopWarning;
+    else
+      color = AppColors.iopDanger;
+    return Container(
+      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+      decoration: BoxDecoration(
+          color: color.withOpacity(0.15),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: color)),
+      child: Text('$eye: $value mmHg',
+          style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: color)),
+    );
+  }
+
+  void _confirmDelete(BuildContext context, int examId) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('تأكيد الحذف', style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, color: AppColors.danger)),
+        content: const Text('هل أنت متأكد من حذف هذه المعاينة نهائياً؟ سيتم حذف جميع الوصفات الطبية المرتبطة بها.', style: TextStyle(fontFamily: 'Cairo')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo', color: AppColors.textLight)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              final success = await context.read<ExaminationRepository>().deleteExamination(examId, widget.patient.id!);
+              if (success && mounted) {
+                Navigator.pop(context); // العودة لشاشة تفاصيل المريض
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('تم حذف المعاينة بنجاح', style: TextStyle(fontFamily: 'Cairo')), backgroundColor: AppColors.success),
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
+            child: const Text('حذف', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EyeRowWidget extends StatelessWidget {
+  final String label;
+  final String? value;
+  _EyeRowWidget({required this.label, required this.value});
+
+  @override
+  Widget build(BuildContext context) {
+    if (value == null || value!.isEmpty || value == '-')
+      return SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(label,
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 12,
+                    color: AppColors.textSecondary)),
+          ),
+          Text(value!,
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600)),
+        ],
+      ),
+    );
+  }
+}
