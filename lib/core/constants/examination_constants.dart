@@ -1,10 +1,11 @@
 class ExaminationConstants {
   ExaminationConstants._();
 
-  // قيم حدة النظر (VA - Visual Acuity)
+  // قيم القدرة البصرية (VA - Visual Acuity) - المقياس العشري
   static const List<String> vaValues = [
-    '20/20', '20/25', '20/30', '20/40', '20/50',
-    '20/60', '20/80', '20/100', '20/200', 'HM', 'CF', 'LP', 'NLP'
+    '0.1', '0.2', '0.3', '0.4', '0.5',
+    '0.6', '0.7', '0.8', '0.9', '1.0',
+    'HM', 'CF', 'LP', 'NLP',
   ];
 
   // قيم الكرة (Sph) - خطوات 0.25
