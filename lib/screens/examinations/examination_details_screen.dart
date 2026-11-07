@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:ophthalmology_clinic/data/repositories/examination_repository.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_config.dart';
+import '../../core/utils/date_utils.dart';
 import '../../core/constants/examination_constants.dart';
 import '../../data/models/examination_model.dart';
 import '../../data/models/patient_model.dart';
@@ -47,7 +49,7 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('تفاصيل الفحص - ${widget.patient.fullName}'),
+        title: Text('${AppConfig.isOrthopedic ? 'تفاصيل المعاينة' : 'تفاصيل الفحص'} - ${widget.patient.fullName}'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -92,7 +94,9 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(20),
-        child: Column(
+        child: AppConfig.isOrthopedic
+            ? _buildOrthopedicDetails(e)
+            : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // رأس الفحص
@@ -116,6 +120,98 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _buildOrthopedicDetails(ExaminationModel e) {
+    final date = DateTime.tryParse(e.examinationDate);
+    final rows = <MapEntry<String, String>>[
+      if (e.chiefComplaint?.isNotEmpty == true)
+        MapEntry('الشكوى الرئيسية', e.chiefComplaint!),
+      if (e.visitSummary?.isNotEmpty == true)
+        MapEntry('الفحص السريري', e.visitSummary!),
+      if (e.radiologyExam?.isNotEmpty == true)
+        MapEntry('الفحص الشعاعي', e.radiologyExam!),
+      if (e.labExam?.isNotEmpty == true)
+        MapEntry('الفحص المخبري', e.labExam!),
+      if (e.investigations?.isNotEmpty == true)
+        MapEntry('استقصاءات متممة', e.investigations!),
+      if (e.treatment?.isNotEmpty == true) MapEntry('العلاج', e.treatment!),
+      if (e.notes?.isNotEmpty == true) MapEntry('ملاحظات', e.notes!),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                date == null
+                    ? e.examinationDate
+                    : AppDateUtils.formatArabicDate(date),
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '${widget.patient.fullName}  •  ${widget.patient.ageDisplay}  •  ${widget.patient.gender}',
+                style: const TextStyle(
+                    fontFamily: 'Cairo', fontSize: 13, color: AppColors.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        ...rows.map((row) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.key,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      row.value,
+                      style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, height: 1.6),
+                    ),
+                  ],
+                ),
+              ),
+            )),
+      ],
     );
   }
 
@@ -230,7 +326,7 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                     ? '${(isOd ? e.odAutorefractorAxis : e.osAutorefractorAxis)!.toInt()}°'
                     : null),
           ]),
-          _eyeSection('الوصفة المعتمدة', [
+          _eyeSection('الوصفة المعتمدة (Distance)', [
             _eyeRow(
                 'الكرة (Sph)',
                 ExaminationConstants.formatSphCyl(
@@ -245,9 +341,29 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                     ? '${(isOd ? e.odSubjectiveAxis : e.osSubjectiveAxis)!.toInt()}°'
                     : null),
             _eyeRow(
-                'الإضافة (Add)',
+                'الإضافة - Near (Add)',
                 (isOd ? e.odAdd : e.osAdd) != null
                     ? '+${(isOd ? e.odAdd : e.osAdd)!.toStringAsFixed(2)}'
+                    : null),
+          ]),
+          _eyeSection('بعد شلل المطابقة (Cycloplegic)', [
+            _eyeRow(
+                'الكرة (Sph)',
+                ExaminationConstants.formatSphCyl(
+                    isOd ? e.odCycloSph : e.osCycloSph)),
+            _eyeRow(
+                'الأسطوانة (Cyl)',
+                (isOd ? e.odCycloCyl : e.osCycloCyl)
+                    ?.toStringAsFixed(2)),
+            _eyeRow(
+                'المحور (Axis)',
+                (isOd ? e.odCycloAxis : e.osCycloAxis) != null
+                    ? '${(isOd ? e.odCycloAxis : e.osCycloAxis)!.toInt()}°'
+                    : null),
+            _eyeRow(
+                'الإضافة - Auto (Add)',
+                (isOd ? e.odAutoAdd : e.osAutoAdd) != null
+                    ? '+${(isOd ? e.odAutoAdd : e.osAutoAdd)!.toStringAsFixed(2)}'
                     : null),
           ]),
         ],
@@ -281,6 +397,11 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
       _EyeRowWidget(label: label, value: value);
 
   Widget _buildSpecializedCard(ExaminationModel e) {
+    final hasData = e.slitLampFindings?.isNotEmpty == true ||
+        e.fundusFindings?.isNotEmpty == true ||
+        e.maculaOd?.isNotEmpty == true ||
+        e.maculaOs?.isNotEmpty == true;
+    if (!hasData) return const SizedBox.shrink();
     return Container(
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -300,58 +421,11 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700)),
           Divider(height: 16),
-          if (e.iopOd != null || e.iopOs != null) ...[
-            Row(
-              children: [
-                Icon(Icons.compress, size: 16, color: AppColors.primary),
-                SizedBox(width: 6),
-                Text('ضغط العين (IOP)',
-                    style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600)),
-              ],
-            ),
-            SizedBox(height: 6),
-            Row(
-              children: [
-                if (e.iopOd != null) _iopBadge('OD', e.iopOd!.toInt()),
-                SizedBox(width: 12),
-                if (e.iopOs != null) _iopBadge('OS', e.iopOs!.toInt()),
-                SizedBox(width: 12),
-                if (e.iopDevice?.isNotEmpty == true)
-                  Text('| ${e.iopDevice}',
-                      style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 12,
-                          color: AppColors.textSecondary)),
-                if (e.iopTime?.isNotEmpty == true)
-                  Text(' - ${e.iopTime}',
-                      style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 12,
-                          color: AppColors.textSecondary)),
-              ],
-            ),
-            SizedBox(height: 12),
-          ],
-          if (e.cupDiscRatioOd != null || e.cupDiscRatioOs != null) ...[
-            _infoRow(
-                'نسبة الكأس/القرص',
-                'OD: ${e.cupDiscRatioOd?.toStringAsFixed(1) ?? '-'} | OS: ${e.cupDiscRatioOs?.toStringAsFixed(1) ?? '-'}',
-                Icons.circle_outlined),
-          ],
           if (e.slitLampFindings?.isNotEmpty == true)
             _infoRow('المصباح الشقي', e.slitLampFindings!,
                 Icons.flashlight_on_outlined),
           if (e.fundusFindings?.isNotEmpty == true)
             _infoRow('قاع العين', e.fundusFindings!, Icons.visibility_outlined),
-          if (e.opticDiscOd?.isNotEmpty == true ||
-              e.opticDiscOs?.isNotEmpty == true)
-            _infoRow(
-                'العصب البصري',
-                'OD: ${e.opticDiscOd ?? '-'} | OS: ${e.opticDiscOs ?? '-'}',
-                Icons.hub_outlined),
           if (e.maculaOd?.isNotEmpty == true || e.maculaOs?.isNotEmpty == true)
             _infoRow(
                 'اللطخة الصفراء',
@@ -478,29 +552,6 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                   style: TextStyle(fontFamily: 'Cairo', fontSize: 12))),
         ],
       ),
-    );
-  }
-
-  Widget _iopBadge(String eye, int value) {
-    Color color;
-    if (value <= 20)
-      color = AppColors.iopNormal;
-    else if (value <= 24)
-      color = AppColors.iopWarning;
-    else
-      color = AppColors.iopDanger;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-      decoration: BoxDecoration(
-          color: color.withOpacity(0.15),
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: color)),
-      child: Text('$eye: $value mmHg',
-          style: TextStyle(
-              fontFamily: 'Cairo',
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: color)),
     );
   }
 

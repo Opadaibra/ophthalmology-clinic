@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/constants/examination_constants.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/models/examination_model.dart';
@@ -10,13 +11,12 @@ import '../../data/repositories/examination_repository.dart';
 import '../../data/repositories/prescription_repository.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
+import '../../widgets/suggestion_text_field.dart';
 import '../../widgets/custom_autocomplete_field.dart';
 import '../../widgets/custom_tags_input.dart';
 import '../../widgets/eye_examination_widget.dart';
 import '../../widgets/prescription_widget.dart';
 import '../../data/repositories/options_repository.dart';
-import '../../widgets/quick_iop_buttons.dart';
-import '../../widgets/quick_select_buttons.dart';
 
 class NewExaminationScreen extends StatefulWidget {
   final PatientModel patient;
@@ -39,25 +39,23 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   final _diagnosisNotesCtrl = TextEditingController();
   List<String> _slitLampTags = [];
   List<String> _fundusTags = [];
-  List<String> _opticDiscOdTags = [];
-  List<String> _opticDiscOsTags = [];
   List<String> _maculaOdTags = [];
   List<String> _maculaOsTags = [];
   List<String> _retinaOdTags = [];
   List<String> _retinaOsTags = [];
   final _notesCtrl = TextEditingController();
-  final _iopTimeCtrl = TextEditingController();
+  final _visitSummaryCtrl = TextEditingController();
+  final _radiologyCtrl = TextEditingController();
+  final _labCtrl = TextEditingController();
+  final _investigationsCtrl = TextEditingController();
+  final _treatmentCtrl = TextEditingController();
+  DateTime _examDate = DateTime.now();
 
   // State
   String? _symptomDuration;
   String? _diagnosisType;
   EyeData _odData = EyeData();
   EyeData _osData = EyeData();
-  int? _iopOd;
-  int? _iopOs;
-  String? _iopDevice;
-  double? _cdOd;
-  double? _cdOs;
   List<PrescriptionModel> _prescriptions = [];
 
   bool get _isEdit => widget.existingExam != null;
@@ -65,14 +63,33 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   @override
   void initState() {
     super.initState();
-    _iopTimeCtrl.text = AppDateUtils.nowTimeFormatted();
     if (_isEdit) _loadExisting(widget.existingExam!);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final opts = context.read<OptionsRepository>();
+      if (AppConfig.isOrthopedic) {
+        opts.loadOptions('visit_summary');
+        opts.loadOptions('radiology_exam');
+        opts.loadOptions('lab_exam');
+        opts.loadOptions('treatment');
+      } else {
+        opts.loadOptions('chief_complaint');
+      }
+    });
   }
 
-  void _loadExisting(ExaminationModel e) {
+  void _loadExisting(ExaminationModel e, {bool keepDate = false}) {
     _complaintCtrl.text = e.chiefComplaint ?? '';
+    _visitSummaryCtrl.text = e.visitSummary ?? '';
+    _radiologyCtrl.text = e.radiologyExam ?? '';
+    _labCtrl.text = e.labExam ?? '';
+    _investigationsCtrl.text = e.investigations ?? '';
+    _treatmentCtrl.text = e.treatment ?? '';
     _diagnosisCodeCtrl.text = e.diagnosisCode ?? '';
     _diagnosisNotesCtrl.text = e.diagnosisNotes ?? '';
+    if (!keepDate) {
+      final parsed = DateTime.tryParse(e.examinationDate);
+      if (parsed != null) _examDate = parsed;
+    }
     _slitLampTags = e.slitLampFindings
             ?.split(',')
             .map((e) => e.trim())
@@ -80,18 +97,6 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
             .toList() ??
         [];
     _fundusTags = e.fundusFindings
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _opticDiscOdTags = e.opticDiscOd
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _opticDiscOsTags = e.opticDiscOs
             ?.split(',')
             .map((e) => e.trim())
             .where((e) => e.isNotEmpty)
@@ -122,14 +127,8 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
             .toList() ??
         [];
     _notesCtrl.text = e.notes ?? '';
-    _iopTimeCtrl.text = e.iopTime ?? AppDateUtils.nowTimeFormatted();
     _symptomDuration = e.symptomDuration;
     _diagnosisType = e.diagnosisType;
-    _iopOd = e.iopOd?.toInt();
-    _iopOs = e.iopOs?.toInt();
-    _iopDevice = e.iopDevice;
-    _cdOd = e.cupDiscRatioOd;
-    _cdOs = e.cupDiscRatioOs;
     _odData = EyeData(
       ucvaFar: e.odUcvaFar,
       ucvaNear: e.odUcvaNear,
@@ -142,6 +141,12 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       subjectiveCyl: e.odSubjectiveCyl,
       subjectiveAxis: e.odSubjectiveAxis,
       add: e.odAdd,
+      nearCyl: e.odNearCyl,
+      nearAxis: e.odNearAxis,
+      cycloSph: e.odCycloSph,
+      cycloCyl: e.odCycloCyl,
+      cycloAxis: e.odCycloAxis,
+      autoAdd: e.odAutoAdd,
     );
     _osData = EyeData(
       ucvaFar: e.osUcvaFar,
@@ -155,6 +160,12 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       subjectiveCyl: e.osSubjectiveCyl,
       subjectiveAxis: e.osSubjectiveAxis,
       add: e.osAdd,
+      nearCyl: e.osNearCyl,
+      nearAxis: e.osNearAxis,
+      cycloSph: e.osCycloSph,
+      cycloCyl: e.osCycloCyl,
+      cycloAxis: e.osCycloAxis,
+      autoAdd: e.osAutoAdd,
     );
   }
 
@@ -165,7 +176,11 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     _diagnosisCodeCtrl.dispose();
     _diagnosisNotesCtrl.dispose();
     _notesCtrl.dispose();
-    _iopTimeCtrl.dispose();
+    _visitSummaryCtrl.dispose();
+    _radiologyCtrl.dispose();
+    _labCtrl.dispose();
+    _investigationsCtrl.dispose();
+    _treatmentCtrl.dispose();
     super.dispose();
   }
 
@@ -188,7 +203,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       final previousPrescriptions = await prescRepo.getByExaminationId(lastExam.id!);
       
       setState(() {
-        _loadExisting(lastExam);
+        _loadExisting(lastExam, keepDate: true);
         _prescriptions = previousPrescriptions.map((p) => PrescriptionModel(
           drugName: p.drugName,
           dosage: p.dosage,
@@ -213,7 +228,84 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     }
   }
 
+  String? _nullIfEmpty(String value) {
+    final text = value.trim();
+    return text.isEmpty ? null : text;
+  }
+
+  Future<void> _pickExamDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _examDate,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 365)),
+      helpText: 'اختر تاريخ المعاينة',
+      cancelText: 'إلغاء',
+      confirmText: 'تأكيد',
+    );
+    if (picked != null) setState(() => _examDate = picked);
+  }
+
+  Future<void> _saveOrthopedic() async {
+    setState(() => _isLoading = true);
+    final examRepo = context.read<ExaminationRepository>();
+    final opts = context.read<OptionsRepository>();
+    final now = DateTime.now().toIso8601String();
+    final date = DateTime(_examDate.year, _examDate.month, _examDate.day);
+    final exam = ExaminationModel(
+      id: widget.existingExam?.id,
+      patientId: widget.patient.id!,
+      examinationDate: date.toIso8601String().substring(0, 10),
+      chiefComplaint: _nullIfEmpty(_complaintCtrl.text),
+      visitSummary: _nullIfEmpty(_visitSummaryCtrl.text),
+      radiologyExam: _nullIfEmpty(_radiologyCtrl.text),
+      labExam: _nullIfEmpty(_labCtrl.text),
+      investigations: _nullIfEmpty(_investigationsCtrl.text),
+      treatment: _nullIfEmpty(_treatmentCtrl.text),
+      notes: _nullIfEmpty(_notesCtrl.text),
+      createdAt: widget.existingExam?.createdAt ?? now,
+    );
+
+    int? examId;
+    if (_isEdit) {
+      await examRepo.updateExamination(exam);
+      examId = exam.id;
+    } else {
+      examId = await examRepo.addExamination(exam);
+    }
+
+    opts.rememberText('visit_summary', _visitSummaryCtrl.text);
+    opts.rememberText('radiology_exam', _radiologyCtrl.text);
+    opts.rememberText('lab_exam', _labCtrl.text);
+    opts.rememberList('treatment', _treatmentCtrl.text);
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (examId != null || _isEdit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم حفظ المعاينة بنجاح',
+              style: TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(examRepo.error ?? 'حدث خطأ أثناء الحفظ',
+              style: const TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
   Future<void> _save() async {
+    if (AppConfig.isOrthopedic) {
+      await _saveOrthopedic();
+      return;
+    }
     setState(() => _isLoading = true);
     final examRepo = context.read<ExaminationRepository>();
     final prescRepo = context.read<PrescriptionRepository>();
@@ -244,6 +336,12 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       odSubjectiveCyl: _odData.subjectiveCyl,
       odSubjectiveAxis: _odData.subjectiveAxis,
       odAdd: _odData.add,
+      odNearCyl: _odData.nearCyl,
+      odNearAxis: _odData.nearAxis,
+      odCycloSph: _odData.cycloSph,
+      odCycloCyl: _odData.cycloCyl,
+      odCycloAxis: _odData.cycloAxis,
+      odAutoAdd: _odData.autoAdd,
       osUcvaFar: _osData.ucvaFar,
       osUcvaNear: _osData.ucvaNear,
       osPresentingVaFar: _osData.presentingVaFar,
@@ -255,18 +353,14 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       osSubjectiveCyl: _osData.subjectiveCyl,
       osSubjectiveAxis: _osData.subjectiveAxis,
       osAdd: _osData.add,
-      iopOd: _iopOd?.toDouble(),
-      iopOs: _iopOs?.toDouble(),
-      iopDevice: _iopDevice,
-      iopTime: _iopTimeCtrl.text,
+      osNearCyl: _osData.nearCyl,
+      osNearAxis: _osData.nearAxis,
+      osCycloSph: _osData.cycloSph,
+      osCycloCyl: _osData.cycloCyl,
+      osCycloAxis: _osData.cycloAxis,
+      osAutoAdd: _osData.autoAdd,
       slitLampFindings: _slitLampTags.isEmpty ? null : _slitLampTags.join(', '),
       fundusFindings: _fundusTags.isEmpty ? null : _fundusTags.join(', '),
-      opticDiscOd:
-          _opticDiscOdTags.isEmpty ? null : _opticDiscOdTags.join(', '),
-      opticDiscOs:
-          _opticDiscOsTags.isEmpty ? null : _opticDiscOsTags.join(', '),
-      cupDiscRatioOd: _cdOd,
-      cupDiscRatioOs: _cdOs,
       maculaOd: _maculaOdTags.isEmpty ? null : _maculaOdTags.join(', '),
       maculaOs: _maculaOsTags.isEmpty ? null : _maculaOsTags.join(', '),
       retinaVesselsOd: _retinaOdTags.isEmpty ? null : _retinaOdTags.join(', '),
@@ -295,17 +389,12 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
 
     // حفظ الخيارات الجديدة
     final opts = context.read<OptionsRepository>();
+    opts.rememberText('chief_complaint', _complaintCtrl.text, limit: 10);
     for (final t in _slitLampTags) {
       opts.addOption('slit_lamp', t);
     }
     for (final t in _fundusTags) {
       opts.addOption('fundus', t);
-    }
-    for (final t in _opticDiscOdTags) {
-      opts.addOption('optic_disc', t);
-    }
-    for (final t in _opticDiscOsTags) {
-      opts.addOption('optic_disc', t);
     }
     for (final t in _maculaOdTags) {
       opts.addOption('macula', t);
@@ -355,12 +444,15 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_isEdit ? 'تعديل الفحص' : 'فحص جديد',
+            Text(_isEdit ? AppConfig.editVisitLabel : AppConfig.newVisitLabel,
                 style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 14,
                     fontWeight: FontWeight.w700)),
-            Text('${p.fullName}',
+            Text(
+                AppConfig.isOrthopedic && (p.ageYears > 0 || p.ageMonths > 0)
+                    ? '${p.fullName} • ${p.ageDisplay}'
+                    : p.fullName,
                 style: const TextStyle(
                     fontFamily: 'Cairo', fontSize: 11, color: Colors.white70)),
           ],
@@ -380,7 +472,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
             child: CustomButton(
-              text: 'حفظ الفحص',
+              text: AppConfig.saveVisitLabel,
               onPressed: _isLoading ? null : _save,
               isLoading: _isLoading,
               icon: Icons.save_outlined,
@@ -397,7 +489,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
           ),
         ],
       ),
-      body: Row(
+      body: AppConfig.isOrthopedic ? _buildOrthopedicExamBody() : Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // اللوحة الرئيسية
@@ -421,7 +513,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                     children: [
                       Expanded(
                         child: CustomButton(
-                          text: 'حفظ الفحص',
+                          text: AppConfig.saveVisitLabel,
                           onPressed: _isLoading ? null : _save,
                           isLoading: _isLoading,
                           isFullWidth: true,
@@ -452,19 +544,20 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
 
   Widget _buildBasicInfo() {
     return _card('المعلومات الأساسية', Icons.info_outline, [
-      Row(
-        children: [
-          Expanded(
-            child: CustomTextField(
-              label: 'الشكاية الرئيسية',
-              controller: _complaintCtrl,
-              prefixIcon: Icons.chat_bubble_outline,
-              hint: 'ما يشكو منه المريض...',
-              isMultiline: true,
-              maxLines: 2,
-            ),
-          ),
-        ],
+      Consumer<OptionsRepository>(
+        builder: (context, opts, _) {
+          return SuggestionTextField(
+            label: 'الشكاية الرئيسية',
+            controller: _complaintCtrl,
+            suggestions: opts.getOptions('chief_complaint').reversed.toList(),
+            prefixIcon: Icons.chat_bubble_outline,
+            hint: 'ما يشكو منه المريض...',
+            maxLines: 2,
+            asList: false,
+            onDelete: (value) => opts.deleteOption('chief_complaint', value),
+            onDeleteAll: () => _confirmClearComplaints(opts),
+          );
+        },
       ),
       const SizedBox(height: 12),
       Column(
@@ -577,6 +670,64 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     ]);
   }
 
+  Future<bool> _confirmDelete(String title, String message) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title,
+            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: Text(message, style: const TextStyle(fontFamily: 'Cairo')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  Future<void> _confirmClearSuggestions(
+      OptionsRepository opts, String category, String label) async {
+    final ok = await _confirmDelete(
+      'حذف الاقتراحات',
+      'هل تريد حذف كل اقتراحات "$label"؟',
+    );
+    if (ok) await opts.clearCategory(category);
+  }
+
+  Future<void> _confirmClearComplaints(OptionsRepository opts) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف كل الشكايات',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: const Text(
+          'هل تريد حذف كل اقتراحات الشكاية الرئيسية؟',
+          style: TextStyle(fontFamily: 'Cairo'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف الكل',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) await opts.clearCategory('chief_complaint');
+  }
+
   Widget _buildEyeSection() {
     return _card(
         'فحص حدة النظر والقياسات الانكسارية', Icons.remove_red_eye_outlined, [
@@ -591,113 +742,6 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
 
   Widget _buildSpecializedSection() {
     return _card('الفحوصات المتخصصة', Icons.biotech_outlined, [
-      // IOP
-      Text('ضغط العين (IOP)',
-          style: TextStyle(
-              fontFamily: 'Cairo',
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primary)),
-      const SizedBox(height: 10),
-      QuickIOPButtons(
-        selectedValue: _iopOd,
-        onValueSelected: (v) => setState(() => _iopOd = v),
-        eyeLabel: 'العين اليمنى (OD)',
-      ),
-      const SizedBox(height: 12),
-      QuickIOPButtons(
-        selectedValue: _iopOs,
-        onValueSelected: (v) => setState(() => _iopOs = v),
-        eyeLabel: 'العين اليسرى (OS)',
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('جهاز القياس',
-                    style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: ExaminationConstants.iopDevices.map((d) {
-                    final sel = _iopDevice == d;
-                    return GestureDetector(
-                      onTap: () => setState(() => _iopDevice = d),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 120),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color:
-                              sel ? AppColors.info : AppColors.unselectedButton,
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(
-                              color: sel ? AppColors.info : AppColors.border),
-                        ),
-                        child: Text(d,
-                            style: TextStyle(
-                                fontFamily: 'Cairo',
-                                fontSize: 11,
-                                color: sel
-                                    ? Colors.white
-                                    : AppColors.textPrimary)),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          SizedBox(
-            width: 150,
-            child: CustomTextField(
-                label: 'وقت القياس',
-                controller: _iopTimeCtrl,
-                prefixIcon: Icons.access_time),
-          ),
-        ],
-      ),
-      const Divider(height: 24),
-      // نسبة الكأس/القرص
-      Row(
-        children: [
-          Expanded(
-            child: QuickSelectButtons<double>(
-              values: ExaminationConstants.cdRatioValues,
-              selectedValue: _cdOd,
-              onValueSelected: (v) => setState(() => _cdOd = v),
-              label: 'نسبة الكأس/القرص (C/D) - OD',
-              displayFunction: (v) => v.toStringAsFixed(1),
-              selectedColor: AppColors.odColor,
-              buttonHeight: 30,
-              buttonMinWidth: 40,
-            ),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: QuickSelectButtons<double>(
-              values: ExaminationConstants.cdRatioValues,
-              selectedValue: _cdOs,
-              onValueSelected: (v) => setState(() => _cdOs = v),
-              label: 'نسبة الكأس/القرص (C/D) - OS',
-              displayFunction: (v) => v.toStringAsFixed(1),
-              selectedColor: AppColors.osColor,
-              buttonHeight: 30,
-              buttonMinWidth: 40,
-            ),
-          ),
-        ],
-      ),
-      const Divider(height: 24),
-      // المصباح الشقي وقاع العين
       Consumer<OptionsRepository>(
         builder: (context, opts, child) {
           return Column(
@@ -724,27 +768,6 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                       showSuggestionsAsButtons: true,
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                      child: CustomTagsInput(
-                          label: 'العصب البصري OD',
-                          initialTags: _opticDiscOdTags,
-                          suggestions: opts.getOptions('optic_disc'),
-                          onTagsChanged: (tags) => _opticDiscOdTags = tags,
-                          showSuggestionsAsButtons: true)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: CustomTagsInput(
-                          label: 'العصب البصري OS',
-                          initialTags: _opticDiscOsTags,
-                          suggestions: opts.getOptions('optic_disc'),
-                          onTagsChanged: (tags) => _opticDiscOsTags = tags,
-                          showSuggestionsAsButtons: true)),
                 ],
               ),
               const SizedBox(height: 12),
@@ -801,6 +824,209 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
           maxLines: 3,
           hint: 'أي ملاحظات أخرى...'),
     ]);
+  }
+
+  Widget _buildOrthopedicExamBody() {
+    return SingleChildScrollView(
+      controller: _scrollCtrl,
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _card('المعاينة', Icons.event_note_outlined, [
+                InkWell(
+                  onTap: _pickExamDate,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calendar_today,
+                            size: 18, color: AppColors.textSecondary),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'اليوم والتاريخ',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              AppDateUtils.formatArabicDate(_examDate),
+                              style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        Text(
+                          'تعديل',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Consumer<OptionsRepository>(
+                  builder: (context, opts, child) {
+                    return Column(
+                      children: [
+                        CustomTextField(
+                          label: 'الشكوى الرئيسية',
+                          controller: _complaintCtrl,
+                          prefixIcon: Icons.chat_bubble_outline,
+                          hint: 'ما يشكو منه المريض...',
+                          isMultiline: true,
+                          maxLines: 2,
+                        ),
+                        const SizedBox(height: 16),
+                        SuggestionTextField(
+                          label: 'الفحص السريري',
+                          controller: _visitSummaryCtrl,
+                          suggestions: opts.getOptions('visit_summary'),
+                          prefixIcon: Icons.medical_information_outlined,
+                          hint: 'نتيجة الفحص السريري...',
+                          maxLines: 4,
+                          asList: false,
+                          onDelete: (value) async {
+                            if (await _confirmDelete(
+                                'حذف الاقتراح', 'حذف "$value"؟')) {
+                              await opts.deleteOption('visit_summary', value);
+                            }
+                          },
+                          onDeleteAll: () => _confirmClearSuggestions(
+                              opts, 'visit_summary', 'الفحص السريري'),
+                        ),
+                        const SizedBox(height: 16),
+                        SuggestionTextField(
+                          label: 'الفحص الشعاعي',
+                          controller: _radiologyCtrl,
+                          suggestions: opts.getOptions('radiology_exam'),
+                          prefixIcon: Icons.image_search_outlined,
+                          hint: 'نتيجة الصور والأشعة...',
+                          maxLines: 3,
+                          asList: false,
+                          onDelete: (value) async {
+                            if (await _confirmDelete(
+                                'حذف الاقتراح', 'حذف "$value"؟')) {
+                              await opts.deleteOption('radiology_exam', value);
+                            }
+                          },
+                          onDeleteAll: () => _confirmClearSuggestions(
+                              opts, 'radiology_exam', 'الفحص الشعاعي'),
+                        ),
+                        const SizedBox(height: 16),
+                        SuggestionTextField(
+                          label: 'الفحص المخبري',
+                          controller: _labCtrl,
+                          suggestions: opts.getOptions('lab_exam'),
+                          prefixIcon: Icons.science_outlined,
+                          hint: 'نتيجة التحاليل المخبرية...',
+                          maxLines: 3,
+                          asList: false,
+                          onDelete: (value) async {
+                            if (await _confirmDelete(
+                                'حذف الاقتراح', 'حذف "$value"؟')) {
+                              await opts.deleteOption('lab_exam', value);
+                            }
+                          },
+                          onDeleteAll: () => _confirmClearSuggestions(
+                              opts, 'lab_exam', 'الفحص المخبري'),
+                        ),
+                        const SizedBox(height: 16),
+                        CustomTextField(
+                          label: 'استقصاءات متممة',
+                          controller: _investigationsCtrl,
+                          prefixIcon: Icons.biotech_outlined,
+                          hint: 'تحاليل أو صور أو فحوصات إضافية...',
+                          isMultiline: true,
+                          maxLines: 3,
+                        ),
+                        const SizedBox(height: 16),
+                        SuggestionTextField(
+                          label: 'العلاج',
+                          controller: _treatmentCtrl,
+                          suggestions: opts.getOptions('treatment'),
+                          prefixIcon: Icons.medication_outlined,
+                          hint: 'الخطة العلاجية...',
+                          maxLines: 3,
+                          onDelete: (value) async {
+                            if (await _confirmDelete(
+                                'حذف الاقتراح', 'حذف "$value"؟')) {
+                              await opts.deleteOption('treatment', value);
+                            }
+                          },
+                          onDeleteAll: () => _confirmClearSuggestions(
+                              opts, 'treatment', 'العلاج'),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'ملاحظات',
+                  controller: _notesCtrl,
+                  prefixIcon: Icons.notes_outlined,
+                  hint: 'أي ملاحظات أخرى...',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+              ]),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomButton(
+                      text: AppConfig.saveVisitLabel,
+                      onPressed: _isLoading ? null : _save,
+                      isLoading: _isLoading,
+                      isFullWidth: true,
+                      icon: Icons.save,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: CustomButton(
+                      text: 'إلغاء',
+                      onPressed: () => Navigator.pop(context),
+                      type: ButtonType.secondary,
+                      isFullWidth: true,
+                      isOutlined: true,
+                      icon: Icons.close,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildPrescriptionSection() {

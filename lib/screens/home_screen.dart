@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/app_colors.dart';
+import '../core/constants/app_config.dart';
 import '../core/utils/date_utils.dart';
 import '../data/models/examination_model.dart';
 import '../data/models/patient_model.dart';
@@ -79,7 +80,9 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'اختر مريضاً لبدء الفحص',
+                AppConfig.isOrthopedic
+                    ? 'اختر مريضاً لبدء المعاينة'
+                    : 'اختر مريضاً لبدء الفحص',
                 style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 16,
@@ -197,10 +200,14 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          Icon(Icons.remove_red_eye_outlined, color: Colors.white, size: 22),
+          const Icon(
+            Icons.medical_services_outlined,
+            color: Colors.white,
+            size: 22,
+          ),
           SizedBox(width: 10),
           Text(
-            'عيادة طب العيون',
+            AppConfig.clinicName,
             style: TextStyle(
               fontFamily: 'Cairo',
               fontSize: 16,
@@ -244,7 +251,7 @@ class _HomeScreenState extends State<HomeScreen> {
               MaterialPageRoute(builder: (_) => PatientsListScreen()),
             ).then((_) => _loadStats());
           }),
-          _sidebarItem(Icons.add_box_outlined, 'فحص جديد', false,
+          _sidebarItem(Icons.add_box_outlined, AppConfig.newVisitLabel, false,
               () => _openNewExamination()),
           _sidebarItem(Icons.settings_outlined, 'الإعدادات', false, () {
             Navigator.push(
@@ -405,7 +412,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(
           children: [
             Expanded(
-                child: _statCard('الفحوصات', '$examCount',
+                child: _statCard(AppConfig.isOrthopedic ? 'المعاينات' : 'الفحوصات', '$examCount',
                     Icons.medical_services_outlined, AppColors.primary)),
             SizedBox(width: 12),
             Expanded(
@@ -495,7 +502,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(Icons.history, color: AppColors.primary, size: 20),
               SizedBox(width: 8),
               Text(
-                'آخر الفحوصات',
+                AppConfig.isOrthopedic ? 'آخر المعاينات' : 'آخر الفحوصات',
                 style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 14,
@@ -527,7 +534,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: EdgeInsets.all(20),
               child: Center(
                 child: Text(
-                  'لا توجد فحوصات حتى الآن',
+                  AppConfig.isOrthopedic ? 'لا توجد معاينات حتى الآن' : 'لا توجد فحوصات حتى الآن',
                   style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 13,
@@ -536,13 +543,27 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             )
           else
-            ListView.separated(
+            Builder(builder: (context) {
+              final patients = context.watch<PatientRepository>().patients;
+              return ListView.separated(
               shrinkWrap: true,
               physics: NeverScrollableScrollPhysics(),
               itemCount: _recentExams.length,
               separatorBuilder: (_, __) => Divider(height: 1),
               itemBuilder: (_, i) {
                 final e = _recentExams[i];
+                PatientModel? matched;
+                for (final patient in patients) {
+                  if (patient.id == e.patientId) {
+                    matched = patient;
+                    break;
+                  }
+                }
+                final ageText = AppConfig.isOrthopedic &&
+                        matched != null &&
+                        (matched.ageYears > 0 || matched.ageMonths > 0)
+                    ? matched.ageDisplay
+                    : null;
                 return ListTile(
                   dense: true,
                   leading: CircleAvatar(
@@ -559,14 +580,19 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   title: Text(
-                    e.patientName ?? 'مريض',
+                    ageText == null
+                        ? (e.patientName ?? 'مريض')
+                        : '${e.patientName ?? 'مريض'} • $ageText',
                     style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 13,
                         fontWeight: FontWeight.w600),
                   ),
                   subtitle: Text(
-                    e.chiefComplaint ?? e.diagnosisCode ?? 'فحص عيون',
+                    e.chiefComplaint ??
+                        e.visitSummary ??
+                        e.diagnosisCode ??
+                        (AppConfig.isOrthopedic ? 'معاينة' : 'فحص عيون'),
                     style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11,
@@ -583,7 +609,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 );
               },
-            ),
+            );
+            }),
         ],
       ),
     );

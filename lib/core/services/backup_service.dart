@@ -3,6 +3,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:path_provider/path_provider.dart';
+import '../../core/constants/app_config.dart';
 import '../../data/database/database_helper.dart';
 
 class BackupService {
@@ -28,21 +31,37 @@ class BackupService {
       
       final String jsonStr = jsonEncode(backupData);
       
-      String? outputFile = await FilePicker.saveFile(
-        dialogTitle: 'احفظ النسخة الاحتياطية',
-        fileName: 'ophthalmology_clinic_backup_${DateTime.now().millisecondsSinceEpoch}.json',
-        type: FileType.custom,
-        allowedExtensions: ['json'],
-      );
-      
-      if (outputFile == null) {
-        return null; // User canceled
+      final fileName = '${AppConfig.dbFolder}_backup_${DateTime.now().millisecondsSinceEpoch}.json';
+
+      if (Platform.isAndroid || Platform.isIOS) {
+        // للموبايل: حفظ الملف في مسار مؤقت ثم مشاركته
+        final directory = await getTemporaryDirectory();
+        final file = File('${directory.path}/$fileName');
+        await file.writeAsString(jsonStr);
+        
+        await Share.shareXFiles(
+          [XFile(file.path)], 
+          text: 'النسخة الاحتياطية ل${AppConfig.clinicName}',
+        );
+        return file.path;
+      } else {
+        // للكمبيوتر (ويندوز): استخدام FilePicker لحفظ الملف مباشرة
+        String? outputFile = await FilePicker.saveFile(
+          dialogTitle: 'احفظ النسخة الاحتياطية',
+          fileName: fileName,
+          type: FileType.custom,
+          allowedExtensions: ['json'],
+        );
+        
+        if (outputFile == null) {
+          return null; // User canceled
+        }
+        
+        final File file = File(outputFile);
+        await file.writeAsString(jsonStr);
+        
+        return outputFile;
       }
-      
-      final File file = File(outputFile);
-      await file.writeAsString(jsonStr);
-      
-      return outputFile;
     } catch (e) {
       debugPrint('Export Error: $e');
       throw Exception('فشل في تصدير البيانات: $e');

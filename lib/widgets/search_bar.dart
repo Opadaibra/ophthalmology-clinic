@@ -168,7 +168,7 @@ class _PatientSearchBarState extends State<PatientSearchBar> {
                                     ),
                                   ),
                                   subtitle: Text(
-                                    '${p.phone} • ${p.ageDisplay}${p.bloodGroup != null ? ' • ${p.bloodGroup}' : ''}',
+                                    '${p.phone ?? ''} • ${p.ageDisplay}',
                                     style: TextStyle(
                                       fontFamily: 'Cairo',
                                       fontSize: 11,

@@ -22,13 +22,19 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       final path = await _backupService.exportData();
       if (path != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم تصدير البيانات بنجاح: $path', style: const TextStyle(fontFamily: 'Cairo')), backgroundColor: AppColors.success),
+          SnackBar(
+              content: Text('تم تصدير البيانات بنجاح: $path',
+                  style: const TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: AppColors.success),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ في تصدير البيانات', style: const TextStyle(fontFamily: 'Cairo')), backgroundColor: AppColors.danger),
+          SnackBar(
+              content: Text('خطأ في تصدير البيانات',
+                  style: const TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: AppColors.danger),
         );
       }
     } finally {
@@ -40,8 +46,11 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تحذير استعادة البيانات', style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
-        content: const Text('استعادة البيانات ستقوم باستبدال وحذف جميع البيانات الحالية في العيادة.\nهل أنت متأكد من الاستمرار؟', style: TextStyle(fontFamily: 'Cairo')),
+        title: const Text('تحذير استعادة البيانات',
+            style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+        content: const Text(
+            'استعادة البيانات ستقوم باستبدال وحذف جميع البيانات الحالية في العيادة.\nهل أنت متأكد من الاستمرار؟',
+            style: TextStyle(fontFamily: 'Cairo')),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -50,7 +59,8 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger),
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('استعادة البيانات', style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
+            child: const Text('استعادة البيانات',
+                style: TextStyle(fontFamily: 'Cairo', color: Colors.white)),
           ),
         ],
       ),
@@ -63,7 +73,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
       final success = await _backupService.importData();
       if (success && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم استعادة البيانات بنجاح', style: TextStyle(fontFamily: 'Cairo')), backgroundColor: AppColors.success),
+          const SnackBar(
+              content: Text('تم استعادة البيانات بنجاح',
+                  style: TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: AppColors.success),
         );
         // Refresh patients list
         context.read<PatientRepository>().loadAllPatients();
@@ -71,7 +84,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ في استعادة البيانات', style: const TextStyle(fontFamily: 'Cairo')), backgroundColor: AppColors.danger),
+          SnackBar(
+              content: Text('خطأ في استعادة البيانات',
+                  style: const TextStyle(fontFamily: 'Cairo')),
+              backgroundColor: AppColors.danger),
         );
       }
     } finally {
@@ -84,7 +100,11 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('النسخ الاحتياطي واستعادة البيانات', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700)),
+        title: const Text('النسخ الاحتياطي واستعادة البيانات',
+            style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 16,
+                fontWeight: FontWeight.w700)),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
       ),
@@ -96,7 +116,10 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
             color: Colors.white,
             borderRadius: BorderRadius.circular(12),
             boxShadow: [
-              BoxShadow(color: AppColors.shadow, blurRadius: 10, offset: const Offset(0, 4)),
+              BoxShadow(
+                  color: AppColors.shadow,
+                  blurRadius: 10,
+                  offset: const Offset(0, 4)),
             ],
           ),
           child: Column(
@@ -107,22 +130,35 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen> {
               const SizedBox(height: 16),
               Text(
                 'يمكنك تصدير كافة بيانات العيادة (مرضى، فحوصات، وصفات طبية، الخ) كملف بصيغة JSON، أو استعادة البيانات من ملف محفوظ مسبقاً.',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 14, color: AppColors.textSecondary),
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 14,
+                    color: AppColors.textSecondary),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 32),
+              Text(
+                'النسخ المحلي (الجهاز)',
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: AppColors.primary),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 16),
               CustomButton(
-                text: 'تصدير البيانات (نسخ احتياطي)',
+                text: 'حفظ كملف محلي',
                 onPressed: _isLoading ? null : _export,
-                icon: Icons.upload_file_outlined,
+                icon: Icons.save_alt_outlined,
                 isLoading: _isLoading,
                 isFullWidth: true,
               ),
               const SizedBox(height: 16),
               CustomButton(
-                text: 'استيراد البيانات (استعادة)',
+                text: 'استعادة من ملف محلي',
                 onPressed: _isLoading ? null : _import,
-                icon: Icons.restore_page_outlined,
+                icon: Icons.folder_open_outlined,
                 type: ButtonType.secondary,
                 isOutlined: true,
                 isLoading: _isLoading,

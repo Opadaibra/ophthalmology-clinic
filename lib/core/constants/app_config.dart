@@ -1,20 +1,65 @@
 class AppConfig {
   // ---------------------------------------------------------
-  // الإعدادات الثابتة للتطبيق (التي لا تتغير من داخل التطبيق)
+  // نوع العيادة يُحدَّد عند التشغيل أو البناء عبر --dart-define
+  //
+  // عيادة عينية (الافتراضي):
+  //   flutter run -d windows --dart-define=CLINIC_TYPE=eye
+  //   flutter build windows --dart-define=CLINIC_TYPE=eye
+  //
+  // عيادة عظمية:
+  //   flutter run -d windows --dart-define=CLINIC_TYPE=ortho
+  //   flutter build windows --dart-define=CLINIC_TYPE=ortho
   // ---------------------------------------------------------
 
-  /// اسم الطبيب
-  static const String doctorName = 'د.معاذ محمد إبراهيم';
+  static const String clinicType =
+      String.fromEnvironment('CLINIC_TYPE', defaultValue: 'eye');
 
-  /// التخصص
-  static const String doctorSpecialization = 'استشاري طب وجراحة العيون';
+  static bool get isOrthopedic {
+    switch (clinicType.toLowerCase()) {
+      case 'ortho':
+      case 'orthopedic':
+      case 'bone':
+      case 'عظام':
+      case 'عظمية':
+        return true;
+      default:
+        return false;
+    }
+  }
 
-  /// اسم العيادة (اسم التطبيق)
-  static const String clinicName = 'عيادة طب العيون';
+  static String get doctorName => isOrthopedic
+      ? 'د. مالك أنس المسالمة'
+      : 'د.معاذ محمد إبراهيم';
 
-  // يمكنك إضافة أي إعدادات ثابتة أخرى هنا
+  static String get doctorSpecialization => isOrthopedic
+      ? 'استشاري جراحة العظام'
+      : 'استشاري طب وجراحة العيون';
 
-  static const String username = 'mouath';
+  static String get clinicName =>
+      isOrthopedic ? 'عيادة طب العظام' : 'عيادة طب العيون';
 
-  static const String password = 'm@911';
+  static String get appTitle => isOrthopedic ? 'Malik' : 'إدارة العيادة العينية';
+
+  static String get newVisitLabel =>
+      isOrthopedic ? 'معاينة جديدة' : 'فحص جديد';
+
+  static String get editVisitLabel =>
+      isOrthopedic ? 'تعديل المعاينة' : 'تعديل الفحص';
+
+  static String get saveVisitLabel =>
+      isOrthopedic ? 'حفظ المعاينة' : 'حفظ الفحص';
+
+  static String get visitsLogLabel =>
+      isOrthopedic ? 'سجل المعاينات' : 'سجل الفحوصات';
+
+  static String get dbFileName => isOrthopedic
+      ? 'orthopedic_clinic.db'
+      : 'ophthalmology_clinic.db';
+
+  static String get dbFolder =>
+      isOrthopedic ? 'orthopedic_clinic' : 'ophthalmology_clinic';
+
+  static const String username = 'Mouath';
+
+  static const String password = 'm@123';
 }

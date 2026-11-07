@@ -253,7 +253,6 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
               children: [
                 _headerCell('#', flex: 1),
                 _headerCell('الاسم الكامل', flex: 3),
-                _headerCell('زمرة الدم', flex: 1),
                 _headerCell('الهاتف', flex: 2),
                 _headerCell('العمر', flex: 1),
                 _headerCell('الجنس', flex: 1),
@@ -285,8 +284,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                     children: [
                       _dataCell('${i + 1 + (_currentPage * _pageSize)}', flex: 1),
                       _dataCell(p.fullName, flex: 3, bold: true),
-                      _dataCell(p.bloodGroup ?? '-', flex: 1),
-                      _dataCell(p.phone, flex: 2),
+                      _dataCell(p.phone ?? '-', flex: 2),
                       _dataCell(p.ageDisplay, flex: 1),
                       _dataCell(p.gender, flex: 1),
                       Expanded(

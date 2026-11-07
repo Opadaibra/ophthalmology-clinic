@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:file_picker/file_picker.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_config.dart';
 import '../../core/themes/theme_provider.dart';
 import '../../data/models/doctor_model.dart';
 import '../../data/repositories/doctor_repository.dart';
@@ -276,7 +277,9 @@ class _SettingsScreenState extends State<SettingsScreen>
           label: 'اسم العيادة',
           controller: _clinicNameCtrl,
           prefixIcon: Icons.business_outlined,
-          hint: 'مثال: عيادة النور للعيون',
+          hint: AppConfig.isOrthopedic
+              ? 'مثال: عيادة العظام'
+              : 'مثال: عيادة النور للعيون',
         ),
         SizedBox(height: 12),
         CustomTextField(
@@ -365,7 +368,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             Icon(Icons.local_hospital, size: 80, color: AppColors.primary),
             SizedBox(height: 16),
             Text(
-              'نظام إدارة عيادة طب العيون',
+              AppConfig.appTitle,
               style: TextStyle(fontFamily: 'Cairo', fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary),
             ),
             SizedBox(height: 8),

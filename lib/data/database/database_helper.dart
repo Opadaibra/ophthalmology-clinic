@@ -1,10 +1,11 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../core/constants/app_config.dart';
 
 class DatabaseHelper {
-  static const String _dbName = 'ophthalmology_clinic.db';
-  static const int _dbVersion = 5;
+  static String get _dbName => AppConfig.dbFileName;
+  static const int _dbVersion = 11;
 
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
@@ -18,7 +19,7 @@ class DatabaseHelper {
 
   Future<Database> _initDatabase() async {
     final documentsDir = await getApplicationDocumentsDirectory();
-    final dbPath = join(documentsDir.path, 'ophthalmology_clinic', _dbName);
+    final dbPath = join(documentsDir.path, AppConfig.dbFolder, _dbName);
     return await openDatabase(
       dbPath,
       version: _dbVersion,
@@ -35,7 +36,9 @@ class DatabaseHelper {
   Future<void> _onCreate(Database db, int version) async {
     await _createTables(db);
     await _insertDefaultDoctor(db);
-    await _insertDefaultDrugs(db);
+    if (!AppConfig.isOrthopedic) {
+      await _insertDefaultDrugs(db);
+    }
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -130,6 +133,32 @@ class DatabaseHelper {
       } catch (_) {}
     }
 
+    if (oldVersion < 7) {
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN od_near_cyl REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN od_near_axis REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN os_near_cyl REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN os_near_axis REAL');
+        await db.execute('ALTER TABLE patients ADD COLUMN synced_at TEXT');
+        await db.execute('ALTER TABLE examinations ADD COLUMN synced_at TEXT');
+        await db.execute('ALTER TABLE prescriptions ADD COLUMN synced_at TEXT');
+      } catch (_) {}
+    }
+
+    if (oldVersion < 8) {
+      // Add independent cycloplegic refraction and autorefractor ADD columns
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN od_cyclo_sph REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN od_cyclo_cyl REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN od_cyclo_axis REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN od_auto_add REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN os_cyclo_sph REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN os_cyclo_cyl REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN os_cyclo_axis REAL');
+        await db.execute('ALTER TABLE examinations ADD COLUMN os_auto_add REAL');
+      } catch (_) {}
+    }
+
     if (oldVersion < 4) {
       // Recreate examinations to fix broken foreign keys caused by table renames
       await db.execute('PRAGMA legacy_alter_table = ON'); // Try to prevent SQLite from updating foreign keys in child tables
@@ -210,6 +239,38 @@ class DatabaseHelper {
     if (oldVersion < 5) {
       await _insertDefaultDrugs(db);
     }
+
+    if (oldVersion < 9) {
+      try {
+        await db.execute('ALTER TABLE patients ADD COLUMN notes TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN visit_summary TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN investigations TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN treatment TEXT');
+      } catch (_) {}
+    }
+
+    if (oldVersion < 10 && AppConfig.isOrthopedic) {
+      await db.delete(
+        'custom_options',
+        where: 'category = ?',
+        whereArgs: ['chief_complaint'],
+      );
+    }
+
+    if (oldVersion < 11) {
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN radiology_exam TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE examinations ADD COLUMN lab_exam TEXT');
+      } catch (_) {}
+    }
   }
   Future<void> _createTables(Database db) async {
     // جدول المرضى
@@ -231,8 +292,10 @@ class DatabaseHelper {
         drug_allergies TEXT,
         surgical_history TEXT,
         family_history TEXT,
+        notes TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
+        synced_at TEXT,
         is_active INTEGER DEFAULT 1
       )
     ''');
@@ -248,6 +311,11 @@ class DatabaseHelper {
         diagnosis_code TEXT,
         diagnosis_type TEXT,
         diagnosis_notes TEXT,
+        visit_summary TEXT,
+        radiology_exam TEXT,
+        lab_exam TEXT,
+        investigations TEXT,
+        treatment TEXT,
         od_ucva_far TEXT,
         od_ucva_near TEXT,
         od_presenting_va_far TEXT,
@@ -259,6 +327,8 @@ class DatabaseHelper {
         od_subjective_cyl REAL,
         od_subjective_axis REAL,
         od_add REAL,
+        od_near_cyl REAL,
+        od_near_axis REAL,
         os_ucva_far TEXT,
         os_ucva_near TEXT,
         os_presenting_va_far TEXT,
@@ -270,6 +340,16 @@ class DatabaseHelper {
         os_subjective_cyl REAL,
         os_subjective_axis REAL,
         os_add REAL,
+        os_near_cyl REAL,
+        os_near_axis REAL,
+        od_cyclo_sph REAL,
+        od_cyclo_cyl REAL,
+        od_cyclo_axis REAL,
+        od_auto_add REAL,
+        os_cyclo_sph REAL,
+        os_cyclo_cyl REAL,
+        os_cyclo_axis REAL,
+        os_auto_add REAL,
         iop_od REAL,
         iop_os REAL,
         iop_device TEXT,
@@ -286,6 +366,7 @@ class DatabaseHelper {
         retina_vessels_os TEXT,
         notes TEXT,
         created_at TEXT NOT NULL,
+        synced_at TEXT,
         FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
       )
     ''');
@@ -301,6 +382,7 @@ class DatabaseHelper {
         duration TEXT,
         notes TEXT,
         created_at TEXT NOT NULL,
+        synced_at TEXT,
         FOREIGN KEY (examination_id) REFERENCES examinations(id) ON DELETE CASCADE
       )
     ''');
@@ -367,9 +449,9 @@ class DatabaseHelper {
 
   Future<void> _insertDefaultDoctor(Database db) async {
     await db.insert('doctors', {
-      'full_name': 'د. اسم الطبيب',
-      'specialization': 'استشاري طب وجراحة العيون',
-      'clinic_name': 'عيادة طب العيون',
+      'full_name': AppConfig.doctorName,
+      'specialization': AppConfig.doctorSpecialization,
+      'clinic_name': AppConfig.clinicName,
       'created_at': DateTime.now().toIso8601String(),
       'updated_at': DateTime.now().toIso8601String(),
     });

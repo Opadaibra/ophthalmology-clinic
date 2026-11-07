@@ -7,6 +7,11 @@ class ExaminationModel {
   final String? diagnosisCode;
   final String? diagnosisType;
   final String? diagnosisNotes;
+  final String? visitSummary;
+  final String? radiologyExam;
+  final String? labExam;
+  final String? investigations;
+  final String? treatment;
 
   // العين اليمنى (OD)
   final String? odUcvaFar;
@@ -20,6 +25,8 @@ class ExaminationModel {
   final double? odSubjectiveCyl;
   final double? odSubjectiveAxis;
   final double? odAdd;
+  final double? odNearCyl;
+  final double? odNearAxis;
 
   // العين اليسرى (OS)
   final String? osUcvaFar;
@@ -33,6 +40,18 @@ class ExaminationModel {
   final double? osSubjectiveCyl;
   final double? osSubjectiveAxis;
   final double? osAdd;
+  final double? osNearCyl;
+  final double? osNearAxis;
+
+  // حقول قراءة الكمبيوتر المستقلة (شلل المطابقة + ADD)
+  final double? odCycloSph;
+  final double? odCycloCyl;
+  final double? odCycloAxis;
+  final double? odAutoAdd;
+  final double? osCycloSph;
+  final double? osCycloCyl;
+  final double? osCycloAxis;
+  final double? osAutoAdd;
 
   // فحوصات متخصصة
   final double? iopOd;
@@ -64,6 +83,11 @@ class ExaminationModel {
     this.diagnosisCode,
     this.diagnosisType,
     this.diagnosisNotes,
+    this.visitSummary,
+    this.radiologyExam,
+    this.labExam,
+    this.investigations,
+    this.treatment,
     this.odUcvaFar,
     this.odUcvaNear,
     this.odPresentingVaFar,
@@ -75,6 +99,8 @@ class ExaminationModel {
     this.odSubjectiveCyl,
     this.odSubjectiveAxis,
     this.odAdd,
+    this.odNearCyl,
+    this.odNearAxis,
     this.osUcvaFar,
     this.osUcvaNear,
     this.osPresentingVaFar,
@@ -86,6 +112,16 @@ class ExaminationModel {
     this.osSubjectiveCyl,
     this.osSubjectiveAxis,
     this.osAdd,
+    this.osNearCyl,
+    this.osNearAxis,
+    this.odCycloSph,
+    this.odCycloCyl,
+    this.odCycloAxis,
+    this.odAutoAdd,
+    this.osCycloSph,
+    this.osCycloCyl,
+    this.osCycloAxis,
+    this.osAutoAdd,
     this.iopOd,
     this.iopOs,
     this.iopDevice,
@@ -115,6 +151,11 @@ class ExaminationModel {
       'diagnosis_code': diagnosisCode,
       'diagnosis_type': diagnosisType,
       'diagnosis_notes': diagnosisNotes,
+      'visit_summary': visitSummary,
+      'radiology_exam': radiologyExam,
+      'lab_exam': labExam,
+      'investigations': investigations,
+      'treatment': treatment,
       'od_ucva_far': odUcvaFar,
       'od_ucva_near': odUcvaNear,
       'od_presenting_va_far': odPresentingVaFar,
@@ -126,6 +167,8 @@ class ExaminationModel {
       'od_subjective_cyl': odSubjectiveCyl,
       'od_subjective_axis': odSubjectiveAxis,
       'od_add': odAdd,
+      'od_near_cyl': odNearCyl,
+      'od_near_axis': odNearAxis,
       'os_ucva_far': osUcvaFar,
       'os_ucva_near': osUcvaNear,
       'os_presenting_va_far': osPresentingVaFar,
@@ -137,6 +180,16 @@ class ExaminationModel {
       'os_subjective_cyl': osSubjectiveCyl,
       'os_subjective_axis': osSubjectiveAxis,
       'os_add': osAdd,
+      'os_near_cyl': osNearCyl,
+      'os_near_axis': osNearAxis,
+      'od_cyclo_sph': odCycloSph,
+      'od_cyclo_cyl': odCycloCyl,
+      'od_cyclo_axis': odCycloAxis,
+      'od_auto_add': odAutoAdd,
+      'os_cyclo_sph': osCycloSph,
+      'os_cyclo_cyl': osCycloCyl,
+      'os_cyclo_axis': osCycloAxis,
+      'os_auto_add': osAutoAdd,
       'iop_od': iopOd,
       'iop_os': iopOs,
       'iop_device': iopDevice,
@@ -166,6 +219,11 @@ class ExaminationModel {
       diagnosisCode: map['diagnosis_code'] as String?,
       diagnosisType: map['diagnosis_type'] as String?,
       diagnosisNotes: map['diagnosis_notes'] as String?,
+      visitSummary: map['visit_summary'] as String?,
+      radiologyExam: map['radiology_exam'] as String?,
+      labExam: map['lab_exam'] as String?,
+      investigations: map['investigations'] as String?,
+      treatment: map['treatment'] as String?,
       odUcvaFar: map['od_ucva_far'] as String?,
       odUcvaNear: map['od_ucva_near'] as String?,
       odPresentingVaFar: map['od_presenting_va_far'] as String?,
@@ -177,6 +235,8 @@ class ExaminationModel {
       odSubjectiveCyl: (map['od_subjective_cyl'] as num?)?.toDouble(),
       odSubjectiveAxis: (map['od_subjective_axis'] as num?)?.toDouble(),
       odAdd: (map['od_add'] as num?)?.toDouble(),
+      odNearCyl: (map['od_near_cyl'] as num?)?.toDouble(),
+      odNearAxis: (map['od_near_axis'] as num?)?.toDouble(),
       osUcvaFar: map['os_ucva_far'] as String?,
       osUcvaNear: map['os_ucva_near'] as String?,
       osPresentingVaFar: map['os_presenting_va_far'] as String?,
@@ -188,6 +248,16 @@ class ExaminationModel {
       osSubjectiveCyl: (map['os_subjective_cyl'] as num?)?.toDouble(),
       osSubjectiveAxis: (map['os_subjective_axis'] as num?)?.toDouble(),
       osAdd: (map['os_add'] as num?)?.toDouble(),
+      osNearCyl: (map['os_near_cyl'] as num?)?.toDouble(),
+      osNearAxis: (map['os_near_axis'] as num?)?.toDouble(),
+      odCycloSph: (map['od_cyclo_sph'] as num?)?.toDouble(),
+      odCycloCyl: (map['od_cyclo_cyl'] as num?)?.toDouble(),
+      odCycloAxis: (map['od_cyclo_axis'] as num?)?.toDouble(),
+      odAutoAdd: (map['od_auto_add'] as num?)?.toDouble(),
+      osCycloSph: (map['os_cyclo_sph'] as num?)?.toDouble(),
+      osCycloCyl: (map['os_cyclo_cyl'] as num?)?.toDouble(),
+      osCycloAxis: (map['os_cyclo_axis'] as num?)?.toDouble(),
+      osAutoAdd: (map['os_auto_add'] as num?)?.toDouble(),
       iopOd: (map['iop_od'] as num?)?.toDouble(),
       iopOs: (map['iop_os'] as num?)?.toDouble(),
       iopDevice: map['iop_device'] as String?,
@@ -217,6 +287,11 @@ class ExaminationModel {
     String? diagnosisCode,
     String? diagnosisType,
     String? diagnosisNotes,
+    String? visitSummary,
+    String? radiologyExam,
+    String? labExam,
+    String? investigations,
+    String? treatment,
     String? odUcvaFar,
     String? odUcvaNear,
     String? odPresentingVaFar,
@@ -228,6 +303,8 @@ class ExaminationModel {
     double? odSubjectiveCyl,
     double? odSubjectiveAxis,
     double? odAdd,
+    double? odNearCyl,
+    double? odNearAxis,
     String? osUcvaFar,
     String? osUcvaNear,
     String? osPresentingVaFar,
@@ -239,6 +316,16 @@ class ExaminationModel {
     double? osSubjectiveCyl,
     double? osSubjectiveAxis,
     double? osAdd,
+    double? osNearCyl,
+    double? osNearAxis,
+    double? odCycloSph,
+    double? odCycloCyl,
+    double? odCycloAxis,
+    double? odAutoAdd,
+    double? osCycloSph,
+    double? osCycloCyl,
+    double? osCycloAxis,
+    double? osAutoAdd,
     double? iopOd,
     double? iopOs,
     String? iopDevice,
@@ -266,6 +353,11 @@ class ExaminationModel {
       diagnosisCode: diagnosisCode ?? this.diagnosisCode,
       diagnosisType: diagnosisType ?? this.diagnosisType,
       diagnosisNotes: diagnosisNotes ?? this.diagnosisNotes,
+      visitSummary: visitSummary ?? this.visitSummary,
+      radiologyExam: radiologyExam ?? this.radiologyExam,
+      labExam: labExam ?? this.labExam,
+      investigations: investigations ?? this.investigations,
+      treatment: treatment ?? this.treatment,
       odUcvaFar: odUcvaFar ?? this.odUcvaFar,
       odUcvaNear: odUcvaNear ?? this.odUcvaNear,
       odPresentingVaFar: odPresentingVaFar ?? this.odPresentingVaFar,
@@ -277,6 +369,8 @@ class ExaminationModel {
       odSubjectiveCyl: odSubjectiveCyl ?? this.odSubjectiveCyl,
       odSubjectiveAxis: odSubjectiveAxis ?? this.odSubjectiveAxis,
       odAdd: odAdd ?? this.odAdd,
+      odNearCyl: odNearCyl ?? this.odNearCyl,
+      odNearAxis: odNearAxis ?? this.odNearAxis,
       osUcvaFar: osUcvaFar ?? this.osUcvaFar,
       osUcvaNear: osUcvaNear ?? this.osUcvaNear,
       osPresentingVaFar: osPresentingVaFar ?? this.osPresentingVaFar,
@@ -288,6 +382,16 @@ class ExaminationModel {
       osSubjectiveCyl: osSubjectiveCyl ?? this.osSubjectiveCyl,
       osSubjectiveAxis: osSubjectiveAxis ?? this.osSubjectiveAxis,
       osAdd: osAdd ?? this.osAdd,
+      osNearCyl: osNearCyl ?? this.osNearCyl,
+      osNearAxis: osNearAxis ?? this.osNearAxis,
+      odCycloSph: odCycloSph ?? this.odCycloSph,
+      odCycloCyl: odCycloCyl ?? this.odCycloCyl,
+      odCycloAxis: odCycloAxis ?? this.odCycloAxis,
+      odAutoAdd: odAutoAdd ?? this.odAutoAdd,
+      osCycloSph: osCycloSph ?? this.osCycloSph,
+      osCycloCyl: osCycloCyl ?? this.osCycloCyl,
+      osCycloAxis: osCycloAxis ?? this.osCycloAxis,
+      osAutoAdd: osAutoAdd ?? this.osAutoAdd,
       iopOd: iopOd ?? this.iopOd,
       iopOs: iopOs ?? this.iopOs,
       iopDevice: iopDevice ?? this.iopDevice,

@@ -64,10 +64,18 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.remove_red_eye, size: 64, color: AppColors.primary),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.asset(
+                    'assets/icon.png',
+                    width: 72,
+                    height: 72,
+                    fit: BoxFit.cover,
+                  ),
+                ),
                 SizedBox(height: 16),
                 Text(
-                  'إدارة العيادة العينية',
+                  AppConfig.appTitle,
                   style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 24,

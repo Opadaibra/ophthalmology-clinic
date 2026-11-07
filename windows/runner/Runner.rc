@@ -90,12 +90,21 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
+#ifdef CLINIC_ORTHO
+            VALUE "FileDescription", "Malik" "\0"
+            VALUE "FileVersion", VERSION_AS_STRING "\0"
+            VALUE "InternalName", "orthopedic_clinic" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "OriginalFilename", "orthopedic_clinic.exe" "\0"
+            VALUE "ProductName", "Malik" "\0"
+#else
             VALUE "FileDescription", "إدارة العيادة العينية" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "ophthalmology_clinic" "\0"
+            VALUE "InternalName", "eye_clinic" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "ophthalmology_clinic.exe" "\0"
+            VALUE "OriginalFilename", "eye_clinic.exe" "\0"
             VALUE "ProductName", "إدارة العيادة العينية" "\0"
+#endif
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

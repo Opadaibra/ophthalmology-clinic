@@ -4,7 +4,8 @@ project(ophthalmology_clinic LANGUAGES CXX)
 
 # The name of the executable created for the application. Change this to change
 # the on-disk name of your application.
-set(BINARY_NAME "ophthalmology_clinic")
+# Flutter reads this line to name the exe. build_windows.bat switches it from CLINIC_TYPE.
+set(BINARY_NAME "eye_clinic")
 
 # Explicitly opt in to modern CMake behaviors to avoid warnings with recent
 # versions of CMake.
@@ -66,7 +67,11 @@ include(flutter/generated_plugins.cmake)
 set(BUILD_BUNDLE_DIR "$<TARGET_FILE_DIR:${BINARY_NAME}>")
 # Make the "install" step default, as it's required to run.
 set(CMAKE_VS_INCLUDE_INSTALL_TO_DEFAULT_BUILD 1)
-if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
+# CMAKE_INSTALL_PREFIX is cached. build_windows.bat switches BINARY_NAME between
+# eye_clinic and orthopedic_clinic, and a stale $<TARGET_FILE_DIR:old_name>
+# makes the next generate fail with "No target".
+if(CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT OR
+   CMAKE_INSTALL_PREFIX MATCHES "^\\$<TARGET_FILE_DIR:.+>$")
   set(CMAKE_INSTALL_PREFIX "${BUILD_BUNDLE_DIR}" CACHE PATH "..." FORCE)
 endif()
 

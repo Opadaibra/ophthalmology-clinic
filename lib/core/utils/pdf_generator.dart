@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import '../../core/constants/app_config.dart';
 import '../../data/models/patient_model.dart';
 import '../../data/models/examination_model.dart';
 import '../../data/models/prescription_model.dart';
@@ -22,13 +23,29 @@ class PdfGenerator {
         textDirection: pw.TextDirection.rtl,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
         header: (context) => _buildHeader(doctor, 'سجل المريض'),
-        build: (context) => [
+        build: (context) => AppConfig.isOrthopedic
+            ? [
+                _buildSectionTitle('البيانات الشخصية', fontBold),
+                _buildRow('الاسم:', patient.fullName, 'العمر:', AppDateUtils.formatAge(patient.ageYears, patient.ageMonths)),
+                _buildRow(
+                  'تاريخ الميلاد:',
+                  patient.birthDate != null ? AppDateUtils.formatDate(AppDateUtils.parseIso(patient.birthDate!)) : '-',
+                  'الجنس:',
+                  patient.gender,
+                ),
+                _buildFullRow('الهاتف:', patient.phone ?? '-'),
+                pw.SizedBox(height: 20),
+                _buildSectionTitle('السوابق والملاحظات', fontBold),
+                _buildFullRow('سوابق مرضية:', patient.chronicDiseases ?? 'لا يوجد'),
+                _buildFullRow('سوابق جراحية:', patient.surgicalHistory ?? 'لا يوجد'),
+                _buildFullRow('ملاحظات:', patient.notes ?? 'لا يوجد'),
+              ]
+            : [
           _buildSectionTitle('البيانات الشخصية', fontBold),
-          _buildRow('الاسم:', patient.fullName, 'زمرة الدم:', patient.bloodGroup ?? '-'),
-          _buildRow('تاريخ الميلاد:', patient.birthDate != null ? AppDateUtils.formatDate(AppDateUtils.parseIso(patient.birthDate!)) : '-', 'العمر:', AppDateUtils.formatAge(patient.ageYears, patient.ageMonths)),
-          _buildRow('الجنس:', patient.gender, 'المهنة:', patient.occupation ?? '-'),
-          _buildRow('رقم الجوال:', patient.phone, 'جوال بديل:', patient.alternatePhone ?? '-'),
-          _buildRow('العنوان:', patient.address ?? '-', '', ''),
+          _buildRow('الاسم:', patient.fullName, 'العمر:', AppDateUtils.formatAge(patient.ageYears, patient.ageMonths)),
+          _buildRow('تاريخ الميلاد:', patient.birthDate != null ? AppDateUtils.formatDate(AppDateUtils.parseIso(patient.birthDate!)) : '-', 'الجنس:', patient.gender),
+          _buildRow('المهنة:', patient.occupation ?? '-', 'رقم الجوال:', patient.phone ?? '-'),
+          _buildRow('جوال بديل:', patient.alternatePhone ?? '-', 'العنوان:', patient.address ?? '-'),
           
           pw.SizedBox(height: 20),
           _buildSectionTitle('التاريخ الطبي', fontBold),
@@ -63,8 +80,56 @@ class PdfGenerator {
         pageFormat: PdfPageFormat.a4,
         textDirection: pw.TextDirection.rtl,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
-        header: (context) => _buildHeader(doctor, 'تقرير فحص عيون'),
-        build: (context) => [
+        header: (context) => _buildHeader(
+          doctor,
+          AppConfig.isOrthopedic ? 'تقرير المعاينة' : 'تقرير فحص عيون',
+        ),
+        build: (context) => AppConfig.isOrthopedic
+            ? [
+                _buildRow(
+                  'اسم المريض:',
+                  patient.fullName,
+                  'التاريخ:',
+                  AppDateUtils.formatArabicDate(AppDateUtils.parseIso(exam.examinationDate)),
+                ),
+                pw.Divider(),
+                pw.SizedBox(height: 10),
+                if (exam.chiefComplaint?.isNotEmpty == true) ...[
+                  _buildSectionTitle('الشكوى الرئيسية', fontBold),
+                  pw.Text(exam.chiefComplaint!),
+                  pw.SizedBox(height: 12),
+                ],
+                if (exam.visitSummary?.isNotEmpty == true) ...[
+                  _buildSectionTitle('الفحص السريري', fontBold),
+                  pw.Text(exam.visitSummary!),
+                  pw.SizedBox(height: 12),
+                ],
+                if (exam.radiologyExam?.isNotEmpty == true) ...[
+                  _buildSectionTitle('الفحص الشعاعي', fontBold),
+                  pw.Text(exam.radiologyExam!),
+                  pw.SizedBox(height: 12),
+                ],
+                if (exam.labExam?.isNotEmpty == true) ...[
+                  _buildSectionTitle('الفحص المخبري', fontBold),
+                  pw.Text(exam.labExam!),
+                  pw.SizedBox(height: 12),
+                ],
+                if (exam.investigations?.isNotEmpty == true) ...[
+                  _buildSectionTitle('استقصاءات متممة', fontBold),
+                  pw.Text(exam.investigations!),
+                  pw.SizedBox(height: 12),
+                ],
+                if (exam.treatment?.isNotEmpty == true) ...[
+                  _buildSectionTitle('العلاج', fontBold),
+                  pw.Text(exam.treatment!),
+                  pw.SizedBox(height: 12),
+                ],
+                if (exam.notes?.isNotEmpty == true) ...[
+                  _buildSectionTitle('ملاحظات', fontBold),
+                  pw.Text(exam.notes!),
+                ],
+              ]
+            : [
           _buildRow('اسم المريض:', patient.fullName, 'تاريخ الفحص:', AppDateUtils.formatDate(AppDateUtils.parseIso(exam.examinationDate))),
           pw.Divider(),
           pw.SizedBox(height: 10),
@@ -80,8 +145,6 @@ class PdfGenerator {
           pw.SizedBox(height: 15),
 
           _buildSectionTitle('الفحوصات المتخصصة', fontBold),
-          _buildRow('ضغط العين OD:', '${exam.iopOd ?? '-'} mmHg', 'ضغط العين OS:', '${exam.iopOs ?? '-'} mmHg'),
-          _buildRow('C/D Ratio OD:', exam.cupDiscRatioOd?.toStringAsFixed(1) ?? '-', 'C/D Ratio OS:', exam.cupDiscRatioOs?.toStringAsFixed(1) ?? '-'),
           if (exam.slitLampFindings != null) _buildFullRow('المصباح الشقي:', exam.slitLampFindings!),
           if (exam.fundusFindings != null) _buildFullRow('قاع العين:', exam.fundusFindings!),
           pw.SizedBox(height: 15),
@@ -122,14 +185,20 @@ class PdfGenerator {
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.center,
       children: [
-        pw.Text(doctor?.clinicName ?? 'عيادة طب العيون', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#2196F3'))),
-        if (doctor != null) pw.Text('د. ${doctor.fullName} - ${doctor.specialization ?? ''}', style: const pw.TextStyle(fontSize: 14)),
+        pw.Text(doctor?.clinicName ?? AppConfig.clinicName, style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold, color: PdfColor.fromHex('#2196F3'))),
+        if (doctor != null) pw.Text('${_formatDoctorName(doctor.fullName)} - ${doctor.specialization ?? ''}', style: const pw.TextStyle(fontSize: 14)),
         pw.SizedBox(height: 10),
         pw.Text(title, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold)),
         pw.Divider(),
         pw.SizedBox(height: 10),
       ],
     );
+  }
+
+  static String _formatDoctorName(String fullName) {
+    final name = fullName.trim();
+    if (name.startsWith('د')) return name;
+    return 'د. $name';
   }
 
   static pw.Widget _buildFooter(DoctorModel? doctor) {

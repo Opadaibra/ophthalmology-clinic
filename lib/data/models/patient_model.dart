@@ -7,7 +7,7 @@ class PatientModel {
   final int ageMonths;
   final String gender;
   final String? occupation;
-  final String phone;
+  final String? phone;
   final String? alternatePhone;
   final String? email;
   final String? address;
@@ -15,6 +15,7 @@ class PatientModel {
   final String? drugAllergies;
   final String? surgicalHistory;
   final String? familyHistory;
+  final String? notes;
   final String? createdAt;
   final String? updatedAt;
   final int isActive;
@@ -28,7 +29,7 @@ class PatientModel {
     this.ageMonths = 0,
     required this.gender,
     this.occupation,
-    required this.phone,
+    this.phone,
     this.alternatePhone,
     this.email,
     this.address,
@@ -36,6 +37,7 @@ class PatientModel {
     this.drugAllergies,
     this.surgicalHistory,
     this.familyHistory,
+    this.notes,
     this.createdAt,
     this.updatedAt,
     this.isActive = 1,
@@ -51,7 +53,7 @@ class PatientModel {
       'age_months': ageMonths,
       'gender': gender,
       'occupation': occupation,
-      'phone': phone,
+      'phone': phone ?? '',
       'alternate_phone': alternatePhone,
       'email': email,
       'address': address,
@@ -59,6 +61,7 @@ class PatientModel {
       'drug_allergies': drugAllergies,
       'surgical_history': surgicalHistory,
       'family_history': familyHistory,
+      'notes': notes,
       'created_at': createdAt ?? DateTime.now().toIso8601String(),
       'updated_at': updatedAt ?? DateTime.now().toIso8601String(),
       'is_active': isActive,
@@ -83,6 +86,7 @@ class PatientModel {
       drugAllergies: map['drug_allergies'] as String?,
       surgicalHistory: map['surgical_history'] as String?,
       familyHistory: map['family_history'] as String?,
+      notes: map['notes'] as String?,
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
       isActive: map['is_active'] as int? ?? 1,
@@ -106,6 +110,7 @@ class PatientModel {
     String? drugAllergies,
     String? surgicalHistory,
     String? familyHistory,
+    String? notes,
     String? createdAt,
     String? updatedAt,
     int? isActive,
@@ -127,6 +132,7 @@ class PatientModel {
       drugAllergies: drugAllergies ?? this.drugAllergies,
       surgicalHistory: surgicalHistory ?? this.surgicalHistory,
       familyHistory: familyHistory ?? this.familyHistory,
+      notes: notes ?? this.notes,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? DateTime.now().toIso8601String(),
       isActive: isActive ?? this.isActive,

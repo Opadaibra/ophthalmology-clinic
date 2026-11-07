@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_config.dart';
+import '../../core/utils/date_utils.dart';
 import '../../data/models/examination_model.dart';
 import '../../data/models/patient_model.dart';
 import '../../data/repositories/examination_repository.dart';
@@ -55,7 +57,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
               MaterialPageRoute(builder: (_) => NewExaminationScreen(patient: p)),
             ).then((_) => context.read<ExaminationRepository>().loadForPatient(p.id!)),
             icon: Icon(Icons.add_circle_outline, color: Colors.white, size: 16),
-            label: Text('فحص جديد', style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13)),
+            label: Text(AppConfig.newVisitLabel, style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13)),
           ),
           TextButton.icon(
             onPressed: () => Navigator.push(
@@ -98,7 +100,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                       Icon(Icons.medical_services_outlined, color: AppColors.primary, size: 20),
                       SizedBox(width: 8),
                       Text(
-                        'سجل الفحوصات',
+                        AppConfig.visitsLogLabel,
                         style: TextStyle(fontFamily: 'Cairo', fontSize: 15, fontWeight: FontWeight.w700),
                       ),
                       Spacer(),
@@ -109,7 +111,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
-                          '${examRepo.examinations.length} فحص',
+                          '${examRepo.examinations.length} ${AppConfig.isOrthopedic ? 'معاينة' : 'فحص'}',
                           style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w600),
                         ),
                       ),
@@ -156,26 +158,27 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
           ),
           SizedBox(height: 12),
           Text(p.fullName, style: TextStyle(fontFamily: 'Cairo', fontSize: 16, fontWeight: FontWeight.w700)),
-          if (p.bloodGroup?.isNotEmpty == true)
-            Container(
-              margin: EdgeInsets.only(top: 4),
-              padding: EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(color: AppColors.danger.withOpacity(0.1), borderRadius: BorderRadius.circular(4)),
-              child: Text('الزمرة: ${p.bloodGroup}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.danger, fontWeight: FontWeight.w700)),
-            ),
+
           SizedBox(height: 12),
           Divider(),
           SizedBox(height: 8),
+          if (AppConfig.isOrthopedic && p.birthDate != null)
+            _infoRow(
+              Icons.calendar_today_outlined,
+              'المواليد',
+              AppDateUtils.formatDate(AppDateUtils.parseIso(p.birthDate)),
+            ),
           _infoRow(Icons.cake_outlined, 'العمر', p.ageDisplay),
           _infoRow(Icons.person_outline, 'الجنس', p.gender),
-          if (p.occupation?.isNotEmpty == true)
+          if (!AppConfig.isOrthopedic && p.occupation?.isNotEmpty == true)
             _infoRow(Icons.work_outline, 'المهنة', p.occupation!),
-          _infoRow(Icons.phone, 'الجوال', p.phone),
-          if (p.alternatePhone?.isNotEmpty == true)
+          if (p.phone?.isNotEmpty == true)
+            _infoRow(Icons.phone, AppConfig.isOrthopedic ? 'الهاتف' : 'الجوال', p.phone!),
+          if (!AppConfig.isOrthopedic && p.alternatePhone?.isNotEmpty == true)
             _infoRow(Icons.phone_outlined, 'رقم بديل', p.alternatePhone!),
-          if (p.email?.isNotEmpty == true)
+          if (!AppConfig.isOrthopedic && p.email?.isNotEmpty == true)
             _infoRow(Icons.email_outlined, 'البريد', p.email!),
-          if (p.address?.isNotEmpty == true)
+          if (!AppConfig.isOrthopedic && p.address?.isNotEmpty == true)
             _infoRow(Icons.location_on_outlined, 'العنوان', p.address!),
         ],
       ),
@@ -183,10 +186,14 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
   }
 
   Widget _medicalCard(PatientModel p) {
-    final hasData = (p.chronicDiseases?.isNotEmpty == true) ||
-        (p.drugAllergies?.isNotEmpty == true) ||
-        (p.surgicalHistory?.isNotEmpty == true) ||
-        (p.familyHistory?.isNotEmpty == true);
+    final hasData = AppConfig.isOrthopedic
+        ? ((p.chronicDiseases?.isNotEmpty == true) ||
+            (p.surgicalHistory?.isNotEmpty == true) ||
+            (p.notes?.isNotEmpty == true))
+        : ((p.chronicDiseases?.isNotEmpty == true) ||
+            (p.drugAllergies?.isNotEmpty == true) ||
+            (p.surgicalHistory?.isNotEmpty == true) ||
+            (p.familyHistory?.isNotEmpty == true));
     if (!hasData) return SizedBox.shrink();
     return Container(
       padding: EdgeInsets.all(16),
@@ -202,18 +209,24 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
             children: [
               Icon(Icons.medical_information_outlined, color: AppColors.primary, size: 18),
               SizedBox(width: 8),
-              Text('التاريخ الطبي', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w700)),
+              Text(AppConfig.isOrthopedic ? 'السوابق والملاحظات' : 'التاريخ الطبي', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w700)),
             ],
           ),
           SizedBox(height: 12),
           if (p.chronicDiseases?.isNotEmpty == true)
-            _medicalSection('الأمراض المزمنة', p.chronicDiseases!, AppColors.danger),
-          if (p.drugAllergies?.isNotEmpty == true)
+            _medicalSection(
+              AppConfig.isOrthopedic ? 'سوابق مرضية' : 'الأمراض المزمنة',
+              p.chronicDiseases!,
+              AppColors.danger,
+            ),
+          if (!AppConfig.isOrthopedic && p.drugAllergies?.isNotEmpty == true)
             _medicalSection('الحساسية الدوائية', p.drugAllergies!, AppColors.warning),
           if (p.surgicalHistory?.isNotEmpty == true)
             _medicalSection('السوابق الجراحية', p.surgicalHistory!, AppColors.info),
-          if (p.familyHistory?.isNotEmpty == true)
+          if (!AppConfig.isOrthopedic && p.familyHistory?.isNotEmpty == true)
             _medicalSection('التاريخ العائلي', p.familyHistory!, AppColors.textSecondary),
+          if (AppConfig.isOrthopedic && p.notes?.isNotEmpty == true)
+            _medicalSection('ملاحظات', p.notes!, AppColors.textSecondary),
         ],
       ),
     );
@@ -306,26 +319,38 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
               SizedBox(height: 8),
               Text(e.chiefComplaint!, style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w600)),
             ],
-            if (e.diagnosisCode?.isNotEmpty == true) ...[
+            if (AppConfig.isOrthopedic && e.visitSummary?.isNotEmpty == true) ...[
+              SizedBox(height: 4),
+              Text('سريري: ${e.visitSummary!}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
+            ],
+            if (AppConfig.isOrthopedic && e.radiologyExam?.isNotEmpty == true) ...[
+              SizedBox(height: 4),
+              Text('شعاعي: ${e.radiologyExam!}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
+            ],
+            if (AppConfig.isOrthopedic && e.labExam?.isNotEmpty == true) ...[
+              SizedBox(height: 4),
+              Text('مخبري: ${e.labExam!}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
+            ],
+            if (!AppConfig.isOrthopedic && e.diagnosisCode?.isNotEmpty == true) ...[
               SizedBox(height: 4),
               Text('التشخيص: ${e.diagnosisCode}', style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
             ],
-            SizedBox(height: 8),
-            Row(
-              children: [
-                if (e.odUcvaFar?.isNotEmpty == true)
-                  _eyeChip('OD', e.odUcvaFar!, AppColors.odColor),
-                SizedBox(width: 6),
-                if (e.osUcvaFar?.isNotEmpty == true)
-                  _eyeChip('OS', e.osUcvaFar!, AppColors.osColor),
-                SizedBox(width: 6),
-                if (e.iopOd != null)
-                  _eyeChip('IOP-OD', '${e.iopOd!.toInt()}', AppColors.warning),
-                SizedBox(width: 6),
-                if (e.iopOs != null)
-                  _eyeChip('IOP-OS', '${e.iopOs!.toInt()}', AppColors.warning),
-              ],
-            ),
+            if (AppConfig.isOrthopedic && e.treatment?.isNotEmpty == true) ...[
+              SizedBox(height: 4),
+              Text('العلاج: ${e.treatment}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary)),
+            ],
+            if (!AppConfig.isOrthopedic) ...[
+              SizedBox(height: 8),
+              Row(
+                children: [
+                  if (e.odUcvaFar?.isNotEmpty == true)
+                    _eyeChip('OD', e.odUcvaFar!, AppColors.odColor),
+                  SizedBox(width: 6),
+                  if (e.osUcvaFar?.isNotEmpty == true)
+                    _eyeChip('OS', e.osUcvaFar!, AppColors.osColor),
+                ],
+              ),
+            ],
           ],
         ),
       ),
@@ -354,7 +379,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
         children: [
           Icon(Icons.medical_services_outlined, size: 64, color: AppColors.textLight),
           SizedBox(height: 16),
-          Text('لا توجد فحوصات سابقة', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, color: AppColors.textSecondary)),
+          Text(AppConfig.isOrthopedic ? 'لا توجد معاينات سابقة' : 'لا توجد فحوصات سابقة', style: TextStyle(fontFamily: 'Cairo', fontSize: 16, color: AppColors.textSecondary)),
           SizedBox(height: 12),
           ElevatedButton.icon(
             onPressed: () => Navigator.push(
@@ -362,7 +387,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
               MaterialPageRoute(builder: (_) => NewExaminationScreen(patient: p)),
             ).then((_) => context.read<ExaminationRepository>().loadForPatient(p.id!)),
             icon: Icon(Icons.add),
-            label: Text('إجراء فحص جديد', style: TextStyle(fontFamily: 'Cairo')),
+            label: Text(AppConfig.isOrthopedic ? 'إضافة معاينة' : 'إجراء فحص جديد', style: TextStyle(fontFamily: 'Cairo')),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),
           ),
         ],

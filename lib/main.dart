@@ -11,6 +11,8 @@ import 'data/repositories/prescription_repository.dart';
 import 'data/repositories/doctor_repository.dart';
 import 'data/repositories/options_repository.dart';
 import 'core/themes/theme_provider.dart';
+import 'core/constants/app_config.dart';
+import 'core/utils/window_title.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
@@ -38,6 +40,7 @@ void main() async {
       child: const OphthalmologyClinicApp(),
     ),
   );
+  scheduleClinicWindowTitle();
 }
 
 class OphthalmologyClinicApp extends StatelessWidget {
@@ -48,7 +51,7 @@ class OphthalmologyClinicApp extends StatelessWidget {
     return Consumer<ThemeProvider>(
       builder: (context, themeProvider, child) {
         return MaterialApp(
-          title: 'إدارة العيادة العينية',
+          title: AppConfig.appTitle,
           debugShowCheckedModeBanner: false,
           theme: AppTheme.lightTheme,
           locale: const Locale('ar', 'SA'),

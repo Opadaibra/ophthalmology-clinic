@@ -1,0 +1,31 @@
+@echo off
+REM Build a Windows app for one clinic type:
+REM   build_windows.bat eye
+REM   build_windows.bat ortho
+setlocal
+set CLINIC=%~1
+if "%CLINIC%"=="" set CLINIC=eye
+
+if /I "%CLINIC%"=="ortho" (
+  set EXE_NAME=orthopedic_clinic
+  set DART_CLINIC=ortho
+) else if /I "%CLINIC%"=="eye" (
+  set EXE_NAME=eye_clinic
+  set DART_CLINIC=eye
+) else (
+  echo Use: build_windows.bat eye    or    build_windows.bat ortho
+  exit /b 1
+)
+
+if exist build\windows rmdir /s /q build\windows
+powershell -NoProfile -Command "$p='windows\CMakeLists.txt'; $t=[IO.File]::ReadAllText($p); $t=$t -replace 'set\(BINARY_NAME \"[^\"]+\"\)', ('set(BINARY_NAME \"' + $env:EXE_NAME + '\")'); $utf8=New-Object Text.UTF8Encoding $false; [IO.File]::WriteAllText((Resolve-Path $p), $t, $utf8)"
+if errorlevel 1 exit /b 1
+
+call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat" x64
+if errorlevel 1 goto restore
+flutter build windows --release --dart-define=CLINIC_TYPE=%DART_CLINIC%
+set BUILD_CODE=%ERRORLEVEL%
+
+:restore
+powershell -NoProfile -Command "$p='windows\CMakeLists.txt'; $t=[IO.File]::ReadAllText($p); $t=$t -replace 'set\(BINARY_NAME \"[^\"]+\"\)', 'set(BINARY_NAME \"eye_clinic\")'; $utf8=New-Object Text.UTF8Encoding $false; [IO.File]::WriteAllText((Resolve-Path $p), $t, $utf8)"
+exit /b %BUILD_CODE%
