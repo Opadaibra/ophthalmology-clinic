@@ -40,6 +40,9 @@ class AppConfig {
 
   static String get appTitle => isOrthopedic ? 'Malik' : 'إدارة العيادة العينية';
 
+  static String get logoAsset =>
+      isOrthopedic ? 'assets/icon.png' : 'assets/eye_icon.png';
+
   static String get newVisitLabel =>
       isOrthopedic ? 'معاينة جديدة' : 'فحص جديد';
 
@@ -59,7 +62,7 @@ class AppConfig {
   static String get dbFolder =>
       isOrthopedic ? 'orthopedic_clinic' : 'ophthalmology_clinic';
 
-  static const String username = 'Mouath';
+  static const String username = 'Mooath';
 
   static const String password = 'm@123';
 }

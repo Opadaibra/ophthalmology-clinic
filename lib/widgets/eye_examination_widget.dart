@@ -107,6 +107,7 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
 
   static const double _manualDouble = 100000;
   static const int _manualInt = 100000;
+  static const String _manualString = '__manual__';
 
   @override
   Widget build(BuildContext context) {
@@ -302,7 +303,12 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
 
   Widget _vaDropdown(
       String? value, Function(String?) onChanged, Color accentColor) {
+    final options = <String>[...ExaminationConstants.vaValues];
+    if (value != null && value.isNotEmpty && !options.contains(value)) {
+      options.add(value);
+    }
     return DropdownButtonFormField<String>(
+      key: ValueKey('va-$_manualNonce-$value'),
       value: value,
       isExpanded: true,
       decoration: InputDecoration(
@@ -332,6 +338,15 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
           color: accentColor,
           fontWeight: FontWeight.w600),
       items: [
+        DropdownMenuItem<String>(
+          value: _manualString,
+          child: Text('إدخال يدوي',
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary)),
+        ),
         const DropdownMenuItem<String>(
             value: null,
             child: Text('—',
@@ -339,13 +354,21 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
                     fontFamily: 'Cairo',
                     fontSize: 12,
                     color: AppColors.textLight))),
-        ...ExaminationConstants.vaValues.map((v) => DropdownMenuItem<String>(
+        ...options.map((v) => DropdownMenuItem<String>(
               value: v,
               child: Text(v,
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
             )),
       ],
-      onChanged: onChanged,
+      onChanged: (v) async {
+        if (v == _manualString) {
+          setState(() => _manualNonce++);
+          final typed = await _askManualText('القدرة البصرية');
+          if (typed != null) onChanged(typed);
+          return;
+        }
+        onChanged(v);
+      },
     );
   }
 
@@ -961,6 +984,15 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
       hint: _dropdownHint(),
       style: _dropdownStyle(accentColor),
       items: [
+        DropdownMenuItem<int>(
+          value: _manualInt,
+          child: Text('إدخال يدوي',
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary)),
+        ),
         const DropdownMenuItem<int>(
             value: null,
             child: Text('—',
@@ -973,15 +1005,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
               child: Text('${v}°',
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
             )),
-        DropdownMenuItem<int>(
-          value: _manualInt,
-          child: Text('إدخال يدوي',
-              style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary)),
-        ),
       ],
       onChanged: (v) async {
         if (v == _manualInt) {
@@ -1026,6 +1049,15 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
       hint: _dropdownHint(),
       style: _dropdownStyle(accentColor),
       items: [
+        DropdownMenuItem<double>(
+          value: _manualDouble,
+          child: Text('إدخال يدوي',
+              style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.primary)),
+        ),
         const DropdownMenuItem<double>(
             value: null,
             child: Text('—',
@@ -1038,15 +1070,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
               child: Text(format(v),
                   style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
             )),
-        DropdownMenuItem<double>(
-          value: _manualDouble,
-          child: Text('إدخال يدوي',
-              style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary)),
-        ),
       ],
       onChanged: (v) async {
         if (v == _manualDouble) {
@@ -1164,27 +1187,67 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
 
   Widget _addDropdown(
       double? value, Function(double?) onChanged, Color accentColor) {
-    return DropdownButtonFormField<double>(
+    return _doubleDropdown(
       value: value,
-      isExpanded: true,
-      decoration: _dropdownDecoration(accentColor, value != null),
-      hint: _dropdownHint(),
-      style: _dropdownStyle(accentColor),
-      items: [
-        const DropdownMenuItem<double>(
-            value: null,
-            child: Text('—',
-                style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 12,
-                    color: AppColors.textLight))),
-        ...ExaminationConstants.addValues.map((v) => DropdownMenuItem<double>(
-              value: v,
-              child: Text(v == 0.0 ? '0' : '+${v.toStringAsFixed(2)}',
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
-            )),
-      ],
+      presets: ExaminationConstants.addValues,
       onChanged: onChanged,
+      accentColor: accentColor,
+      title: 'الإضافة (ADD)',
+      format: (v) => v == 0
+          ? '0'
+          : (v > 0 ? '+${v.toStringAsFixed(2)}' : v.toStringAsFixed(2)),
+      min: 0,
+      max: 15,
+    );
+  }
+
+  Future<String?> _askManualText(String title) {
+    final ctrl = TextEditingController();
+    String? error;
+    return showDialog<String>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: Text(title,
+              style: const TextStyle(
+                  fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+          content: TextField(
+            controller: ctrl,
+            autofocus: true,
+            style: const TextStyle(fontFamily: 'Cairo'),
+            decoration: InputDecoration(
+              hintText: 'مثال: 0.15 أو 6/9 أو CF',
+              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
+              errorText: error,
+            ),
+            onSubmitted: (_) {
+              final text = ctrl.text.trim();
+              if (text.isEmpty) {
+                setLocal(() => error = 'أدخل قيمة');
+                return;
+              }
+              Navigator.pop(ctx, text);
+            },
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+            ),
+            TextButton(
+              onPressed: () {
+                final text = ctrl.text.trim();
+                if (text.isEmpty) {
+                  setLocal(() => error = 'أدخل قيمة');
+                  return;
+                }
+                Navigator.pop(ctx, text);
+              },
+              child: const Text('إضافة', style: TextStyle(fontFamily: 'Cairo')),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

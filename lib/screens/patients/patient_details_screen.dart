@@ -273,10 +273,28 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
 
   Widget _examCard(ExaminationModel e, PatientModel p) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ExaminationDetailsScreen(examination: e, patient: p)),
-      ),
+      onTap: () {
+        if (AppConfig.isOrthopedic) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  ExaminationDetailsScreen(examination: e, patient: p),
+            ),
+          );
+          return;
+        }
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                NewExaminationScreen(patient: p, existingExam: e),
+          ),
+        ).then((_) {
+          if (!mounted) return;
+          context.read<ExaminationRepository>().loadForPatient(p.id!);
+        });
+      },
       child: Container(
         padding: EdgeInsets.all(14),
         decoration: BoxDecoration(

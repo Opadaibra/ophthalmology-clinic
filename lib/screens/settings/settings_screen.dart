@@ -365,7 +365,15 @@ class _SettingsScreenState extends State<SettingsScreen>
               ),
             ]),
             SizedBox(height: 40),
-            Icon(Icons.local_hospital, size: 80, color: AppColors.primary),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Image.asset(
+                AppConfig.logoAsset,
+                width: 80,
+                height: 80,
+                fit: BoxFit.cover,
+              ),
+            ),
             SizedBox(height: 16),
             Text(
               AppConfig.appTitle,

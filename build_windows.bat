@@ -21,11 +21,18 @@ if exist build\windows rmdir /s /q build\windows
 powershell -NoProfile -Command "$p='windows\CMakeLists.txt'; $t=[IO.File]::ReadAllText($p); $t=$t -replace 'set\(BINARY_NAME \"[^\"]+\"\)', ('set(BINARY_NAME \"' + $env:EXE_NAME + '\")'); $utf8=New-Object Text.UTF8Encoding $false; [IO.File]::WriteAllText((Resolve-Path $p), $t, $utf8)"
 if errorlevel 1 exit /b 1
 
+copy /Y "windows\runner\resources\app_icon_%DART_CLINIC%.ico" "windows\runner\resources\app_icon.ico" >nul
+if errorlevel 1 (
+  set BUILD_CODE=1
+  goto restore
+)
+
 call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvarsall.bat" x64
 if errorlevel 1 goto restore
 flutter build windows --release --dart-define=CLINIC_TYPE=%DART_CLINIC%
 set BUILD_CODE=%ERRORLEVEL%
 
 :restore
+copy /Y "windows\runner\resources\app_icon_eye.ico" "windows\runner\resources\app_icon.ico" >nul
 powershell -NoProfile -Command "$p='windows\CMakeLists.txt'; $t=[IO.File]::ReadAllText($p); $t=$t -replace 'set\(BINARY_NAME \"[^\"]+\"\)', 'set(BINARY_NAME \"eye_clinic\")'; $utf8=New-Object Text.UTF8Encoding $false; [IO.File]::WriteAllText((Resolve-Path $p), $t, $utf8)"
 exit /b %BUILD_CODE%

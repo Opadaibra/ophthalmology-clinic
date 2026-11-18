@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../core/constants/app_colors.dart';
+import '../../core/constants/app_config.dart';
 import '../../data/models/patient_model.dart';
+import '../../data/repositories/examination_repository.dart';
 import '../../data/repositories/patient_repository.dart';
+import '../examinations/new_examination_screen.dart';
 import 'add_edit_patient_screen.dart';
 import 'patient_details_screen.dart';
 
@@ -58,6 +61,32 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
         _displayList = context.read<PatientRepository>().searchResults;
       });
     }
+  }
+
+  Future<void> _editLastExam(PatientModel p) async {
+    if (p.id == null) return;
+    final exam =
+        await context.read<ExaminationRepository>().getLastExamination(p.id!);
+    if (!mounted) return;
+    if (exam == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppConfig.isOrthopedic
+                ? 'لا توجد معاينة سابقة لهذا المريض'
+                : 'لا يوجد فحص سابق لهذا المريض',
+            style: const TextStyle(fontFamily: 'Cairo'),
+          ),
+        ),
+      );
+      return;
+    }
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NewExaminationScreen(patient: p, existingExam: exam),
+      ),
+    );
   }
 
   Future<void> _deletePatient(PatientModel p) async {
@@ -256,7 +285,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                 _headerCell('الهاتف', flex: 2),
                 _headerCell('العمر', flex: 1),
                 _headerCell('الجنس', flex: 1),
-                _headerCell('إجراءات', flex: 2),
+                _headerCell('إجراءات', flex: 3),
               ],
             ),
           ),
@@ -288,12 +317,21 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                       _dataCell(p.ageDisplay, flex: 1),
                       _dataCell(p.gender, flex: 1),
                       Expanded(
-                        flex: 2,
+                        flex: 3,
                         child: Padding(
                           padding: EdgeInsets.symmetric(vertical: 8, horizontal: 8),
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
+                              _actionBtn(
+                                Icons.edit_note_outlined,
+                                AppConfig.isOrthopedic
+                                    ? 'تعديل آخر معاينة'
+                                    : 'تعديل آخر فحص',
+                                AppColors.primary,
+                                () => _editLastExam(p),
+                              ),
+                              SizedBox(width: 4),
                               _actionBtn(Icons.visibility_outlined, 'عرض', AppColors.info, () {
                                 Navigator.push(
                                   context,

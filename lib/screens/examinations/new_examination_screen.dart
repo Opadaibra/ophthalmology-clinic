@@ -64,7 +64,15 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   void initState() {
     super.initState();
     if (_isEdit) _loadExisting(widget.existingExam!);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final examId = widget.existingExam?.id;
+      if (_isEdit && examId != null && !AppConfig.isOrthopedic) {
+        final items = await context
+            .read<PrescriptionRepository>()
+            .getByExaminationId(examId);
+        if (mounted) setState(() => _prescriptions = items);
+      }
+      if (!mounted) return;
       final opts = context.read<OptionsRepository>();
       if (AppConfig.isOrthopedic) {
         opts.loadOptions('visit_summary');
@@ -313,7 +321,9 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     final exam = ExaminationModel(
       id: widget.existingExam?.id,
       patientId: widget.patient.id!,
-      examinationDate: now.substring(0, 10),
+      examinationDate: DateTime(_examDate.year, _examDate.month, _examDate.day)
+          .toIso8601String()
+          .substring(0, 10),
       chiefComplaint: _complaintCtrl.text.trim().isEmpty
           ? null
           : _complaintCtrl.text.trim(),
@@ -366,7 +376,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       retinaVesselsOd: _retinaOdTags.isEmpty ? null : _retinaOdTags.join(', '),
       retinaVesselsOs: _retinaOsTags.isEmpty ? null : _retinaOsTags.join(', '),
       notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
-      createdAt: now,
+      createdAt: widget.existingExam?.createdAt ?? now,
     );
 
     int? examId;
@@ -441,18 +451,22 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
+        toolbarHeight: 78,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Text(_isEdit ? AppConfig.editVisitLabel : AppConfig.newVisitLabel,
                 style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 14,
                     fontWeight: FontWeight.w700)),
-            Text(
-                AppConfig.isOrthopedic && (p.ageYears > 0 || p.ageMonths > 0)
-                    ? '${p.fullName} • ${p.ageDisplay}'
-                    : p.fullName,
+            Text(p.fullName,
+                style: const TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600)),
+            Text(p.ageDisplay,
                 style: const TextStyle(
                     fontFamily: 'Cairo', fontSize: 11, color: Colors.white70)),
           ],

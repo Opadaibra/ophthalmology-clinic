@@ -200,10 +200,14 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          const Icon(
-            Icons.medical_services_outlined,
-            color: Colors.white,
-            size: 22,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: Image.asset(
+              AppConfig.logoAsset,
+              width: 28,
+              height: 28,
+              fit: BoxFit.cover,
+            ),
           ),
           SizedBox(width: 10),
           Text(

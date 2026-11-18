@@ -44,7 +44,7 @@ class ExaminationRepository extends ChangeNotifier {
         'examinations',
         where: 'patient_id = ?',
         whereArgs: [patientId],
-        orderBy: 'created_at DESC',
+        orderBy: 'examination_date DESC, id DESC',
         limit: 1,
       );
       if (maps.isEmpty) return null;
