@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_colors.dart';
+import '../constants/app_config.dart';
 import 'app_theme.dart';
 
 class ThemeProvider extends ChangeNotifier {
-  Color _primaryColor = const Color(0xFF0D47A1); // اللون الافتراضي (أزرق داكن)
+  Color _primaryColor = AppConfig.isOrthopedic
+      ? const Color(0xFF0D47A1)
+      : const Color(0xFF0C3A36);
   
   Color get primaryColor => _primaryColor;
 
@@ -13,6 +16,14 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   Future<void> _loadTheme() async {
+    if (!AppConfig.isOrthopedic) {
+      AppColors.applyEyePalette();
+      _primaryColor = AppColors.primary;
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove('primary_color');
+      notifyListeners();
+      return;
+    }
     final prefs = await SharedPreferences.getInstance();
     final colorValue = prefs.getInt('primary_color');
     if (colorValue != null) {
@@ -23,6 +34,7 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   Future<void> updatePrimaryColor(Color newColor) async {
+    if (!AppConfig.isOrthopedic) return;
     _primaryColor = newColor;
     AppColors.primary = _primaryColor;
     

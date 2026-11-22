@@ -11,12 +11,16 @@ import 'data/repositories/prescription_repository.dart';
 import 'data/repositories/doctor_repository.dart';
 import 'data/repositories/options_repository.dart';
 import 'core/themes/theme_provider.dart';
+import 'core/constants/app_colors.dart';
 import 'core/constants/app_config.dart';
 import 'core/utils/window_title.dart';
 import 'screens/login_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  if (!AppConfig.isOrthopedic) {
+    AppColors.applyEyePalette();
+  }
 
   // تهيئة SQLite لـ Desktop
   if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {

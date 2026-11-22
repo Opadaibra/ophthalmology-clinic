@@ -10,9 +10,11 @@ class AppColors {
   static Color primaryDark = const Color(0xFF154360);
 
   // خلفية التطبيق
-  static const Color background = Color(0xFFF4F6F7);
+  static Color background = const Color(0xFFF4F6F7);
   static const Color cardBackground = Color(0xFFFFFFFF);
-  static const Color sidebarBackground = Color(0xFF1A2B3C);
+  static Color sidebarBackground = const Color(0xFF1A2B3C);
+  static const Color gold = Color(0xFFC6A35A);
+  static const Color goldLight = Color(0xFFE7D3A1);
 
   // ألوان النص
   static const Color textPrimary = Color(0xFF2C3E50);
@@ -48,6 +50,17 @@ class AppColors {
   static const Color unselectedButtonText = Color(0xFF5D6D7E);
 
   // ألوان العيون
-  static const Color odColor = Color(0xFF1A5276);  // العين اليمنى - أزرق
-  static const Color osColor = Color(0xFF1A8754);  // العين اليسرى - أخضر
+  static Color odColor = const Color(0xFF1A5276);
+  static Color osColor = const Color(0xFF1A8754);
+
+  static void applyEyePalette() {
+    primary = const Color(0xFF0C3A36);
+    primaryLight = const Color(0xFF1A5C56);
+    primaryVeryLight = const Color(0xFFE6F2F0);
+    primaryDark = const Color(0xFF072421);
+    background = const Color(0xFFF7F4EE);
+    sidebarBackground = const Color(0xFF0C3A36);
+    odColor = const Color(0xFF8A6A32);
+    osColor = const Color(0xFF1F6F68);
+  }
 }

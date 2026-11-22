@@ -33,6 +33,29 @@ class PrescriptionRepository extends ChangeNotifier {
     }
   }
 
+  Future<List<PatientMedicine>> historyForPatient(int patientId) async {
+    try {
+      final maps = await _db.rawQuery('''
+        SELECT p.drug_name, p.category, e.examination_date
+        FROM prescriptions p
+        INNER JOIN examinations e ON e.id = p.examination_id
+        WHERE e.patient_id = ?
+          AND TRIM(p.drug_name) != ''
+        ORDER BY e.examination_date DESC, p.id ASC
+      ''', [patientId]);
+      return maps
+          .map((m) => PatientMedicine(
+                name: (m['drug_name'] as String? ?? '').trim(),
+                category: m['category'] as String?,
+                date: m['examination_date'] as String? ?? '',
+              ))
+          .where((m) => m.name.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
   Future<List<PrescriptionModel>> getByExaminationId(int examinationId) async {
     try {
       final maps = await _db.query(

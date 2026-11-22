@@ -5,7 +5,7 @@ import '../../core/constants/app_config.dart';
 
 class DatabaseHelper {
   static String get _dbName => AppConfig.dbFileName;
-  static const int _dbVersion = 11;
+  static const int _dbVersion = 12;
 
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
@@ -38,6 +38,7 @@ class DatabaseHelper {
     await _insertDefaultDoctor(db);
     if (!AppConfig.isOrthopedic) {
       await _insertDefaultDrugs(db);
+      await _seedFindingOptions(db);
     }
   }
 
@@ -271,6 +272,54 @@ class DatabaseHelper {
         await db.execute('ALTER TABLE examinations ADD COLUMN lab_exam TEXT');
       } catch (_) {}
     }
+
+    if (oldVersion < 12) {
+      const examColumns = [
+        'eye_movements',
+        'eye_movements_note',
+        'eyelids_od',
+        'eyelids_os',
+        'conjunctiva_od',
+        'conjunctiva_os',
+        'anterior_chamber_od',
+        'anterior_chamber_os',
+        'lens_od',
+        'lens_os',
+        'vitreous_od',
+        'vitreous_os',
+        'retina_exam_od',
+        'retina_exam_os',
+        'optic_nerve_od',
+        'optic_nerve_os',
+        'cd_text_od',
+        'cd_text_os',
+        'iop_finding_od',
+        'iop_finding_os',
+      ];
+      for (final column in examColumns) {
+        try {
+          await db.execute('ALTER TABLE examinations ADD COLUMN $column TEXT');
+        } catch (_) {}
+      }
+      try {
+        await db.execute(
+            "ALTER TABLE patients ADD COLUMN clinic_branch TEXT DEFAULT 'دمشق'");
+      } catch (_) {}
+      try {
+        await db.execute(
+            "UPDATE patients SET clinic_branch = 'دمشق' WHERE clinic_branch IS NULL OR clinic_branch = ''");
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE drugs ADD COLUMN category TEXT');
+      } catch (_) {}
+      try {
+        await db.execute('ALTER TABLE prescriptions ADD COLUMN category TEXT');
+      } catch (_) {}
+      await _categorizeDefaultDrugs(db);
+      if (!AppConfig.isOrthopedic) {
+        await _seedFindingOptions(db);
+      }
+    }
   }
   Future<void> _createTables(Database db) async {
     // جدول المرضى
@@ -293,6 +342,7 @@ class DatabaseHelper {
         surgical_history TEXT,
         family_history TEXT,
         notes TEXT,
+        clinic_branch TEXT DEFAULT 'دمشق',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
         synced_at TEXT,
@@ -365,6 +415,26 @@ class DatabaseHelper {
         retina_vessels_od TEXT,
         retina_vessels_os TEXT,
         notes TEXT,
+        eye_movements TEXT,
+        eye_movements_note TEXT,
+        eyelids_od TEXT,
+        eyelids_os TEXT,
+        conjunctiva_od TEXT,
+        conjunctiva_os TEXT,
+        anterior_chamber_od TEXT,
+        anterior_chamber_os TEXT,
+        lens_od TEXT,
+        lens_os TEXT,
+        vitreous_od TEXT,
+        vitreous_os TEXT,
+        retina_exam_od TEXT,
+        retina_exam_os TEXT,
+        optic_nerve_od TEXT,
+        optic_nerve_os TEXT,
+        cd_text_od TEXT,
+        cd_text_os TEXT,
+        iop_finding_od TEXT,
+        iop_finding_os TEXT,
         created_at TEXT NOT NULL,
         synced_at TEXT,
         FOREIGN KEY (patient_id) REFERENCES patients(id) ON DELETE CASCADE
@@ -381,6 +451,7 @@ class DatabaseHelper {
         frequency TEXT,
         duration TEXT,
         notes TEXT,
+        category TEXT,
         created_at TEXT NOT NULL,
         synced_at TEXT,
         FOREIGN KEY (examination_id) REFERENCES examinations(id) ON DELETE CASCADE
@@ -442,7 +513,8 @@ class DatabaseHelper {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS drugs (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT UNIQUE NOT NULL
+        name TEXT UNIQUE NOT NULL,
+        category TEXT
       )
     ''');
   }
@@ -457,26 +529,78 @@ class DatabaseHelper {
     });
   }
 
+  static const Map<String, String> defaultDrugCategories = {
+    'Vigamox': 'صادات',
+    'Tobradex': 'صاد + كورتيزون',
+    'Maxitrol': 'صاد + كورتيزون',
+    'FML': 'صاد + كورتيزون',
+    'Optive': 'ترطيب',
+    'Hyfresh': 'ترطيب',
+    'Systane': 'ترطيب',
+    'Cosopt': 'ضغط عين',
+    'Alphagan': 'ضغط عين',
+    'Xalatan': 'ضغط عين',
+    'Lumigan': 'ضغط عين',
+    'Combigan': 'ضغط عين',
+    'Nevanac': 'مسكنات',
+  };
+
   Future<void> _insertDefaultDrugs(Database db) async {
-    const drugs = [
-      'Tobradex',
-      'Optive',
-      'Hyfresh',
-      'Systane',
-      'Cosopt',
-      'Alphagan',
-      'Xalatan',
-      'Vigamox',
-      'FML',
-      'Nevanac',
-      'Lumigan',
-      'Combigan',
-      'Maxitrol'
-    ];
-    for (final drug in drugs) {
+    for (final entry in defaultDrugCategories.entries) {
       try {
-        await db.insert('drugs', {'name': drug}, conflictAlgorithm: ConflictAlgorithm.ignore);
+        await db.insert(
+          'drugs',
+          {'name': entry.key, 'category': entry.value},
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      } catch (_) {
+        try {
+          await db.insert(
+            'drugs',
+            {'name': entry.key},
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<void> _categorizeDefaultDrugs(Database db) async {
+    for (final entry in defaultDrugCategories.entries) {
+      try {
+        await db.update(
+          'drugs',
+          {'category': entry.value},
+          where: 'name = ? AND (category IS NULL OR category = ?)',
+          whereArgs: [entry.key, ''],
+        );
       } catch (_) {}
+    }
+  }
+
+  static const Map<String, List<String>> defaultFindings = {
+    'eyelids': ['طبيعي', 'تورم', 'التهاب'],
+    'conjunctiva': ['طبيعي', 'احمرار', 'جفاف'],
+    'anterior_chamber': ['هادئ', 'خلايا', 'ضيق'],
+    'lens': ['شفافة', 'ساد بدئي', 'ساد ناضج'],
+    'vitreous': ['رائق', 'عتمات'],
+    'retina_exam': ['سليمة', 'اعتلال سكري'],
+    'optic_nerve': ['سليم', 'شاحب'],
+    'cd_ratio': ['0.2', '0.3', '0.4', '0.5', '0.6', '0.7'],
+    'iop_finding': ['10', '12', '14', '16', '18', '20', '22'],
+  };
+
+  Future<void> _seedFindingOptions(Database db) async {
+    for (final entry in defaultFindings.entries) {
+      for (final value in entry.value) {
+        try {
+          await db.insert(
+            'custom_options',
+            {'category': entry.key, 'value': value},
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
+        } catch (_) {}
+      }
     }
   }
 

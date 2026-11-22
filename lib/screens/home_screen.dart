@@ -9,6 +9,7 @@ import '../data/models/doctor_model.dart';
 import '../data/repositories/doctor_repository.dart';
 import '../data/repositories/examination_repository.dart';
 import '../data/repositories/patient_repository.dart';
+import '../widgets/brand_logo.dart';
 import '../widgets/doctor_info_card.dart';
 import '../widgets/search_bar.dart';
 import 'examinations/new_examination_screen.dart';
@@ -200,23 +201,26 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Image.asset(
-              AppConfig.logoAsset,
-              width: 28,
-              height: 28,
-              fit: BoxFit.cover,
-            ),
-          ),
+          if (AppConfig.isOrthopedic)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                AppConfig.logoAsset,
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+              ),
+            )
+          else
+            const BrandLogo(size: 32),
           SizedBox(width: 10),
           Text(
-            AppConfig.clinicName,
+            AppConfig.isOrthopedic ? AppConfig.clinicName : 'د. معاذ إبراهيم',
             style: TextStyle(
               fontFamily: 'Cairo',
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: Colors.white,
+              color: AppConfig.isOrthopedic ? Colors.white : AppColors.goldLight,
             ),
           ),
           Spacer(),
@@ -247,7 +251,22 @@ class _HomeScreenState extends State<HomeScreen> {
       color: AppColors.sidebarBackground,
       child: Column(
         children: [
-          SizedBox(height: 20),
+          if (!AppConfig.isOrthopedic) ...[
+            const SizedBox(height: 18),
+            const BrandLogo(size: 64),
+            const SizedBox(height: 6),
+            const Text(
+              'د. معاذ إبراهيم',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.goldLight,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ] else
+            SizedBox(height: 20),
           _sidebarItem(Icons.home_outlined, 'الرئيسية', true, () {}),
           _sidebarItem(Icons.people_outline, 'المرضى', false, () {
             Navigator.push(
@@ -324,7 +343,12 @@ class _HomeScreenState extends State<HomeScreen> {
               ? AppColors.primaryLight.withOpacity(0.3)
               : Colors.transparent,
           border: isActive
-              ? Border(right: BorderSide(color: Colors.white, width: 3))
+              ? Border(
+                  right: BorderSide(
+                    color: AppConfig.isOrthopedic ? Colors.white : AppColors.gold,
+                    width: 3,
+                  ),
+                )
               : null,
         ),
         child: Row(

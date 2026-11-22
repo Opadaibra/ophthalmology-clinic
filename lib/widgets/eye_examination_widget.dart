@@ -84,11 +84,14 @@ class EyeData {
   }
 }
 
+enum EyeExamPart { acuity, glasses, computer }
+
 class EyeExaminationWidget extends StatefulWidget {
   final EyeData odData;
   final EyeData osData;
   final Function(EyeData) onOdChanged;
   final Function(EyeData) onOsChanged;
+  final EyeExamPart? part;
 
   const EyeExaminationWidget({
     super.key,
@@ -96,6 +99,7 @@ class EyeExaminationWidget extends StatefulWidget {
     required this.osData,
     required this.onOdChanged,
     required this.onOsChanged,
+    this.part,
   });
 
   @override
@@ -106,33 +110,46 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
   int _manualNonce = 0;
 
   static const double _manualDouble = 100000;
-  static const int _manualInt = 100000;
   static const String _manualString = '__manual__';
+
+  void _dropFocus() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FocusManager.instance.primaryFocus?.unfocus();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final part = widget.part;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // ────── قسم 1: القدرة البصرية ──────
-        _sectionTitle('القدرة البصرية (Visual Acuity)',
-            Icons.visibility_outlined, AppColors.primary),
-        const SizedBox(height: 10),
-        _buildVATable(),
-        const SizedBox(height: 20),
-
-        // ────── قسم 2: وصفة النظارة ──────
-        _sectionTitle('وصفة النظارة (Glasses Prescription)',
-            Icons.remove_red_eye_outlined, AppColors.odColor),
-        const SizedBox(height: 10),
-        _buildGlassesPrescriptionTable(),
-        const SizedBox(height: 20),
-
-        // ────── قسم 3: قراءة الكمبيوتر ──────
-        _sectionTitle('قراءة الكمبيوتر (Autorefractor)',
-            Icons.computer_outlined, AppColors.osColor),
-        const SizedBox(height: 10),
-        _buildAutorefractorTable(),
+        if (part == null || part == EyeExamPart.acuity) ...[
+          if (part == null) ...[
+            _sectionTitle('القدرة البصرية (Visual Acuity)',
+                Icons.visibility_outlined, AppColors.primary),
+            const SizedBox(height: 10),
+          ],
+          _buildVATable(),
+          if (part == null) const SizedBox(height: 20),
+        ],
+        if (part == null || part == EyeExamPart.glasses) ...[
+          if (part == null) ...[
+            _sectionTitle('وصفة النظارة (Glasses Prescription)',
+                Icons.remove_red_eye_outlined, AppColors.odColor),
+            const SizedBox(height: 10),
+          ],
+          _buildGlassesPrescriptionTable(),
+          if (part == null) const SizedBox(height: 20),
+        ],
+        if (part == null || part == EyeExamPart.computer) ...[
+          if (part == null) ...[
+            _sectionTitle('قراءة الكمبيوتر (Autorefractor)',
+                Icons.computer_outlined, AppColors.osColor),
+            const SizedBox(height: 10),
+          ],
+          _buildAutorefractorTable(),
+        ],
       ],
     );
   }
@@ -226,9 +243,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
             ),
           ),
         ),
-        const SizedBox(width: 0), // reserve space - table is left-aligned
-        const Expanded(
-            flex: 2, child: SizedBox()), // spacer to make table narrower
       ],
     );
   }
@@ -308,8 +322,9 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
       options.add(value);
     }
     return DropdownButtonFormField<String>(
-      key: ValueKey('va-$_manualNonce-$value'),
+      key: ValueKey('va-$_manualNonce'),
       value: value,
+      onTap: _dropFocus,
       isExpanded: true,
       decoration: InputDecoration(
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -365,9 +380,11 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
           setState(() => _manualNonce++);
           final typed = await _askManualText('القدرة البصرية');
           if (typed != null) onChanged(typed);
+          _dropFocus();
           return;
         }
         onChanged(v);
+        _dropFocus();
       },
     );
   }
@@ -410,7 +427,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
                       _tableHeaderCell('SPH', flex: 3),
                       _tableHeaderCell('CYL', flex: 3),
                       _tableHeaderCell('AXIS', flex: 3),
-                      _tableHeaderCell('PD', flex: 2),
                     ],
                   ),
                 ),
@@ -495,7 +511,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
             ),
           ),
         ),
-        const Expanded(flex: 1, child: SizedBox()),
       ],
     );
   }
@@ -616,15 +631,11 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
                   border:
                       Border(left: BorderSide(color: AppColors.borderLight)),
                 ),
-                child: _axisDropdown(axisValue, onAxisChanged, catColor),
-              ),
-            ),
-            // PD (placeholder for future)
-            Expanded(
-              flex: 2,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: _emptyCell(),
+                child: _AxisField(
+                  value: axisValue,
+                  accentColor: catColor,
+                  onChanged: onAxisChanged,
+                ),
               ),
             ),
           ],
@@ -733,22 +744,12 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
                   onAxisChanged: (v) => widget.onOsChanged(
                       widget.osData.copyWith(cycloAxis: v?.toDouble())),
                   isEven: true,
-                ),
-                const Divider(height: 1, color: AppColors.border),
-                // ADD (مستقل عن Near في وصفة النظارة)
-                _autoRefAddRow(
-                  odAdd: widget.odData.autoAdd,
-                  osAdd: widget.osData.autoAdd,
-                  onOdAddChanged: (v) =>
-                      widget.onOdChanged(widget.odData.copyWith(autoAdd: v)),
-                  onOsAddChanged: (v) =>
-                      widget.onOsChanged(widget.osData.copyWith(autoAdd: v)),
+                  isLast: true,
                 ),
               ],
             ),
           ),
         ),
-        const Expanded(flex: 1, child: SizedBox()),
       ],
     );
   }
@@ -834,104 +835,11 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
               flex: 3,
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: _axisDropdown(axisValue, onAxisChanged, labelColor),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _autoRefAddRow({
-    required double? odAdd,
-    required double? osAdd,
-    required Function(double?) onOdAddChanged,
-    required Function(double?) onOsAddChanged,
-  }) {
-    return Container(
-      decoration: const BoxDecoration(
-        color: Color(0xFFF0F7FF),
-        borderRadius: BorderRadius.only(
-            bottomLeft: Radius.circular(10), bottomRight: Radius.circular(10)),
-        border: Border(top: BorderSide(color: AppColors.border)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                decoration: const BoxDecoration(
-                  border:
-                      Border(left: BorderSide(color: AppColors.borderLight)),
+                child: _AxisField(
+                  value: axisValue,
+                  accentColor: labelColor,
+                  onChanged: onAxisChanged,
                 ),
-                alignment: Alignment.centerRight,
-                child: Text('ADD',
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.primary,
-                    )),
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: const BoxDecoration(
-                  border:
-                      Border(left: BorderSide(color: AppColors.borderLight)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('OD',
-                        style: TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 10,
-                            color: AppColors.odColor,
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    _addDropdown(odAdd, onOdAddChanged, AppColors.odColor),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                decoration: const BoxDecoration(
-                  border:
-                      Border(left: BorderSide(color: AppColors.borderLight)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text('OS',
-                        style: TextStyle(
-                            fontFamily: 'Cairo',
-                            fontSize: 10,
-                            color: AppColors.osColor,
-                            fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    _addDropdown(osAdd, onOsAddChanged, AppColors.osColor),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 3,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                child: _emptyCell(),
               ),
             ),
           ],
@@ -972,52 +880,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
     );
   }
 
-  Widget _axisDropdown(
-      int? value, Function(int?) onChanged, Color accentColor) {
-    final options = <int>[...ExaminationConstants.axisValues];
-    if (value != null && !options.contains(value)) options.add(value);
-    return DropdownButtonFormField<int>(
-      key: ValueKey('axis-$_manualNonce-$value'),
-      value: value,
-      isExpanded: true,
-      decoration: _dropdownDecoration(accentColor, value != null),
-      hint: _dropdownHint(),
-      style: _dropdownStyle(accentColor),
-      items: [
-        DropdownMenuItem<int>(
-          value: _manualInt,
-          child: Text('إدخال يدوي',
-              style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.primary)),
-        ),
-        const DropdownMenuItem<int>(
-            value: null,
-            child: Text('—',
-                style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 12,
-                    color: AppColors.textLight))),
-        ...options.map((v) => DropdownMenuItem<int>(
-              value: v,
-              child: Text('${v}°',
-                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 13)),
-            )),
-      ],
-      onChanged: (v) async {
-        if (v == _manualInt) {
-          setState(() => _manualNonce++);
-          final typed = await _askManualInt('المحور (AXIS)');
-          if (typed != null) onChanged(typed);
-          return;
-        }
-        onChanged(v);
-      },
-    );
-  }
-
   Widget _doubleDropdown({
     required double? value,
     required List<double> presets,
@@ -1042,8 +904,9 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
       if (match == null) options.add(value);
     }
     return DropdownButtonFormField<double>(
-      key: ValueKey('$title-$_manualNonce-$selected'),
+      key: ValueKey('$title-$_manualNonce'),
       value: selected,
+      onTap: _dropFocus,
       isExpanded: true,
       decoration: _dropdownDecoration(accentColor, selected != null),
       hint: _dropdownHint(),
@@ -1076,9 +939,11 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
           setState(() => _manualNonce++);
           final typed = await _askManualDouble(title, min: min, max: max);
           if (typed != null) onChanged(typed);
+          _dropFocus();
           return;
         }
         onChanged(v);
+        _dropFocus();
       },
     );
   }
@@ -1140,49 +1005,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
     }
     final rounded = (parsed * 100).round() / 100;
     Navigator.pop(ctx, rounded);
-  }
-
-  Future<int?> _askManualInt(String title) {
-    final ctrl = TextEditingController();
-    String? error;
-    return showDialog<int>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setLocal) => AlertDialog(
-          title: Text(title,
-              style: const TextStyle(
-                  fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
-          content: TextField(
-            controller: ctrl,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            style: const TextStyle(fontFamily: 'Cairo'),
-            decoration: InputDecoration(
-              hintText: 'من 0 إلى 180',
-              hintStyle: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
-              errorText: error,
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
-            ),
-            TextButton(
-              onPressed: () {
-                final parsed = int.tryParse(ctrl.text.trim());
-                if (parsed == null || parsed < 0 || parsed > 180) {
-                  setLocal(() => error = 'أدخل درجة بين 0 و 180');
-                  return;
-                }
-                Navigator.pop(ctx, parsed);
-              },
-              child: const Text('إضافة', style: TextStyle(fontFamily: 'Cairo')),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 
   Widget _addDropdown(
@@ -1287,20 +1109,6 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
             fontFamily: 'Cairo', fontSize: 12, color: AppColors.textLight));
   }
 
-  Widget _emptyCell() {
-    return Container(
-      height: 36,
-      decoration: BoxDecoration(
-        color: const Color(0xFFF5F5F5),
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.borderLight),
-      ),
-      alignment: Alignment.center,
-      child: const Text('—',
-          style: TextStyle(color: AppColors.textLight, fontSize: 14)),
-    );
-  }
-
   // ══════════════════════════════════════════
   // Table header helpers
   // ══════════════════════════════════════════
@@ -1321,6 +1129,99 @@ class _EyeExaminationWidgetState extends State<EyeExaminationWidget> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AxisField extends StatefulWidget {
+  final int? value;
+  final Color accentColor;
+  final ValueChanged<int?> onChanged;
+
+  const _AxisField({
+    required this.value,
+    required this.accentColor,
+    required this.onChanged,
+  });
+
+  @override
+  State<_AxisField> createState() => _AxisFieldState();
+}
+
+class _AxisFieldState extends State<_AxisField> {
+  late final TextEditingController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: widget.value?.toString() ?? '');
+  }
+
+  @override
+  void didUpdateWidget(_AxisField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = widget.value?.toString() ?? '';
+    if (widget.value != oldWidget.value && _ctrl.text != next) {
+      _ctrl.value = TextEditingValue(
+        text: next,
+        selection: TextSelection.collapsed(offset: next.length),
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _commit(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return;
+    final parsed = int.tryParse(text);
+    if (parsed == null || parsed < 0 || parsed > 180) return;
+    if (parsed != widget.value) widget.onChanged(parsed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasValue = _ctrl.text.trim().isNotEmpty;
+    return TextField(
+      controller: _ctrl,
+      keyboardType: TextInputType.number,
+      textAlign: TextAlign.center,
+      style: TextStyle(
+        fontFamily: 'Cairo',
+        fontSize: 13,
+        color: widget.accentColor,
+        fontWeight: FontWeight.w600,
+      ),
+      decoration: InputDecoration(
+        hintText: '0-180',
+        hintStyle: const TextStyle(
+            fontFamily: 'Cairo', fontSize: 11, color: AppColors.textLight),
+        isDense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        filled: true,
+        fillColor:
+            hasValue ? widget.accentColor.withOpacity(0.06) : Colors.white,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: widget.accentColor.withOpacity(0.4)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(
+              color: hasValue
+                  ? widget.accentColor.withOpacity(0.5)
+                  : AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(6),
+          borderSide: BorderSide(color: widget.accentColor, width: 1.5),
+        ),
+      ),
+      onChanged: _commit,
     );
   }
 }

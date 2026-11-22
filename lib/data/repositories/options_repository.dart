@@ -101,24 +101,56 @@ class OptionsRepository extends ChangeNotifier {
   }
 
   // --- Drugs ---
-  List<String> _drugsCache = [];
-  List<String> get drugs => _drugsCache;
+  List<DrugOption> _drugOptions = [];
+  List<String> get drugs => _drugOptions.map((d) => d.name).toList();
+
+  List<DrugOption> drugsIn(String category) {
+    return _drugOptions.where((d) => d.category == category).toList();
+  }
+
+  List<DrugOption> get uncategorizedDrugs =>
+      _drugOptions.where((d) => d.category == null || d.category!.isEmpty).toList();
 
   Future<void> loadDrugs() async {
-    final results = await _db.query('drugs');
-    _drugsCache = results.map((e) => e['name'] as String).toList();
+    final results = await _db.query('drugs', orderBy: 'name ASC');
+    _drugOptions = results
+        .map((e) => DrugOption(
+              name: e['name'] as String,
+              category: e['category'] as String?,
+            ))
+        .toList();
     notifyListeners();
   }
 
-  Future<void> addDrug(String name) async {
-    if (name.trim().isEmpty) return;
-    if (_drugsCache.contains(name.trim())) return;
-
+  Future<void> addDrug(String name, {String? category}) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final existing = _drugOptions.where((d) => d.name == trimmed).toList();
     try {
-      await _db.insert('drugs', {'name': name.trim()});
+      if (existing.isEmpty) {
+        await _db.insert('drugs', {'name': trimmed, 'category': category});
+      } else if (category != null &&
+          category.isNotEmpty &&
+          existing.first.category != category) {
+        await _db.update('drugs', {'category': category}, 'name = ?', [trimmed]);
+      } else {
+        return;
+      }
       await loadDrugs();
-    } catch (e) {
-      // Unique constraint
-    }
+    } catch (_) {}
   }
+
+  Future<void> deleteDrug(String name) async {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    await _db.delete('drugs', 'name = ?', [trimmed]);
+    await loadDrugs();
+  }
+}
+
+class DrugOption {
+  final String name;
+  final String? category;
+
+  const DrugOption({required this.name, this.category});
 }

@@ -75,6 +75,32 @@ class ExaminationConstants {
   // أنواع التشخيص
   static const List<String> diagnosisTypes = ['أولي', 'نهائي', 'تفريقي'];
 
+  static const String motilityNone = 'لا حول ولا شطور';
+  static const String motilityOther = 'أخرى';
+  static const List<String> eyeMovements = [
+    motilityNone,
+    'حول وحشي',
+    'حول إنسي',
+    'شطور وحشي',
+    'شطور إنسي',
+    motilityOther,
+  ];
+
+  static const List<String> medicineCategories = [
+    'صادات',
+    'صاد + كورتيزون',
+    'ترطيب',
+    'ضغط عين',
+    'حساسية',
+    'مسكنات',
+    'صادات جهازية',
+  ];
+
+  static String medicineCategoryTitle(String category) {
+    if (category == 'صادات') return 'صادات (مضادات حيوية)';
+    return category;
+  }
+
   // أجهزة قياس ضغط العين
   static const List<String> iopDevices = [
     'Non-Contact (Air Puff)',

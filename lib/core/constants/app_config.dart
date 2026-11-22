@@ -43,6 +43,8 @@ class AppConfig {
   static String get logoAsset =>
       isOrthopedic ? 'assets/icon.png' : 'assets/eye_icon.png';
 
+  static const String brandCardAsset = 'assets/brand/clinic_card.png';
+
   static String get newVisitLabel =>
       isOrthopedic ? 'معاينة جديدة' : 'فحص جديد';
 
@@ -62,7 +64,19 @@ class AppConfig {
   static String get dbFolder =>
       isOrthopedic ? 'orthopedic_clinic' : 'ophthalmology_clinic';
 
-  static const String username = 'Mooath';
+  static const String clinicDamascus = 'دمشق';
+  static const String clinicDaraa = 'درعا';
+  static const List<String> clinicBranches = [clinicDamascus, clinicDaraa];
+
+  static String clinicLabel(String? branch) {
+    final value = (branch == null || branch.trim().isEmpty)
+        ? clinicDamascus
+        : branch.trim();
+    if (value == clinicDamascus) return 'الشام';
+    return value;
+  }
+
+  static const String username = 'Malik';
 
   static const String password = 'm@123';
 }

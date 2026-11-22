@@ -6,6 +6,7 @@ class PrescriptionModel {
   final String? frequency;
   final String? duration;
   final String? notes;
+  final String? category;
   final String? createdAt;
 
   const PrescriptionModel({
@@ -16,6 +17,7 @@ class PrescriptionModel {
     this.frequency,
     this.duration,
     this.notes,
+    this.category,
     this.createdAt,
   });
 
@@ -28,6 +30,7 @@ class PrescriptionModel {
       'frequency': frequency,
       'duration': duration,
       'notes': notes,
+      'category': category,
       'created_at': createdAt ?? DateTime.now().toIso8601String(),
     };
   }
@@ -41,6 +44,7 @@ class PrescriptionModel {
       frequency: map['frequency'] as String?,
       duration: map['duration'] as String?,
       notes: map['notes'] as String?,
+      category: map['category'] as String?,
       createdAt: map['created_at'] as String?,
     );
   }
@@ -53,6 +57,7 @@ class PrescriptionModel {
     String? frequency,
     String? duration,
     String? notes,
+    String? category,
     String? createdAt,
   }) {
     return PrescriptionModel(
@@ -63,6 +68,7 @@ class PrescriptionModel {
       frequency: frequency ?? this.frequency,
       duration: duration ?? this.duration,
       notes: notes ?? this.notes,
+      category: category ?? this.category,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -70,4 +76,18 @@ class PrescriptionModel {
   bool get isEmpty => drugName.trim().isEmpty;
 
   static PrescriptionModel empty() => const PrescriptionModel(drugName: '');
+}
+
+class PatientMedicine {
+  final String name;
+  final String? category;
+  final String date;
+
+  const PatientMedicine({
+    required this.name,
+    this.category,
+    required this.date,
+  });
+
+  String get day => date.length >= 10 ? date.substring(0, 10) : date;
 }

@@ -26,19 +26,25 @@ class PatientRepository extends ChangeNotifier {
 
   // ======== جلب المرضى ========
 
-  Future<void> loadAllPatients({int? limit, int? offset}) async {
+  Future<void> loadAllPatients({int? limit, int? offset, String? clinicBranch}) async {
     _setLoading(true);
     try {
+      final branch = clinicBranch?.trim();
+      final filterBranch = branch != null && branch.isNotEmpty;
+      final where = filterBranch
+          ? 'is_active = ? AND clinic_branch = ?'
+          : 'is_active = ?';
+      final args = filterBranch ? [1, branch] : [1];
       final maps = await _db.query(
         'patients',
-        where: 'is_active = ?',
-        whereArgs: [1],
+        where: where,
+        whereArgs: args,
         orderBy: 'full_name ASC',
         limit: limit,
         offset: offset,
       );
       _patients = maps.map((m) => PatientModel.fromMap(m)).toList();
-      _totalCount = await _db.count('patients', where: 'is_active = ?', whereArgs: [1]);
+      _totalCount = await _db.count('patients', where: where, whereArgs: args);
       _error = null;
     } catch (e) {
       _error = e.toString();

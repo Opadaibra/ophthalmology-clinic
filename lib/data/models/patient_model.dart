@@ -16,6 +16,7 @@ class PatientModel {
   final String? surgicalHistory;
   final String? familyHistory;
   final String? notes;
+  final String? clinicBranch;
   final String? createdAt;
   final String? updatedAt;
   final int isActive;
@@ -38,6 +39,7 @@ class PatientModel {
     this.surgicalHistory,
     this.familyHistory,
     this.notes,
+    this.clinicBranch,
     this.createdAt,
     this.updatedAt,
     this.isActive = 1,
@@ -62,6 +64,7 @@ class PatientModel {
       'surgical_history': surgicalHistory,
       'family_history': familyHistory,
       'notes': notes,
+      'clinic_branch': clinicBranch ?? 'دمشق',
       'created_at': createdAt ?? DateTime.now().toIso8601String(),
       'updated_at': updatedAt ?? DateTime.now().toIso8601String(),
       'is_active': isActive,
@@ -87,6 +90,7 @@ class PatientModel {
       surgicalHistory: map['surgical_history'] as String?,
       familyHistory: map['family_history'] as String?,
       notes: map['notes'] as String?,
+      clinicBranch: map['clinic_branch'] as String? ?? 'دمشق',
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
       isActive: map['is_active'] as int? ?? 1,
@@ -111,6 +115,7 @@ class PatientModel {
     String? surgicalHistory,
     String? familyHistory,
     String? notes,
+    String? clinicBranch,
     String? createdAt,
     String? updatedAt,
     int? isActive,
@@ -133,6 +138,7 @@ class PatientModel {
       surgicalHistory: surgicalHistory ?? this.surgicalHistory,
       familyHistory: familyHistory ?? this.familyHistory,
       notes: notes ?? this.notes,
+      clinicBranch: clinicBranch ?? this.clinicBranch,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? DateTime.now().toIso8601String(),
       isActive: isActive ?? this.isActive,

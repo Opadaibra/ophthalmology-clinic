@@ -139,12 +139,38 @@ class PdfGenerator {
             pw.Text(exam.chiefComplaint!),
             pw.SizedBox(height: 15),
           ],
+          if (exam.eyeMovements?.isNotEmpty == true) ...[
+            _buildSectionTitle('حركات العين', fontBold),
+            pw.Text([
+              exam.eyeMovements,
+              if (exam.eyeMovementsNote?.isNotEmpty == true) exam.eyeMovementsNote,
+            ].join(' — ')),
+            pw.SizedBox(height: 12),
+          ],
 
           _buildSectionTitle('الفحص الانكساري', fontBold),
           _buildEyeTable(exam, fontBold),
           pw.SizedBox(height: 15),
 
           _buildSectionTitle('الفحوصات المتخصصة', fontBold),
+          if (exam.eyelidsOd != null || exam.eyelidsOs != null)
+            _buildFullRow('الأجفان:', 'يمين ${exam.eyelidsOd ?? '-'} | يسار ${exam.eyelidsOs ?? '-'}'),
+          if (exam.conjunctivaOd != null || exam.conjunctivaOs != null)
+            _buildFullRow('ملتحمة القرنية:', 'يمين ${exam.conjunctivaOd ?? '-'} | يسار ${exam.conjunctivaOs ?? '-'}'),
+          if (exam.anteriorChamberOd != null || exam.anteriorChamberOs != null)
+            _buildFullRow('البيت الأمامي:', 'يمين ${exam.anteriorChamberOd ?? '-'} | يسار ${exam.anteriorChamberOs ?? '-'}'),
+          if (exam.lensOd != null || exam.lensOs != null)
+            _buildFullRow('العدسة:', 'يمين ${exam.lensOd ?? '-'} | يسار ${exam.lensOs ?? '-'}'),
+          if (exam.vitreousOd != null || exam.vitreousOs != null)
+            _buildFullRow('الجسم الزجاجي:', 'يمين ${exam.vitreousOd ?? '-'} | يسار ${exam.vitreousOs ?? '-'}'),
+          if (exam.retinaExamOd != null || exam.retinaExamOs != null)
+            _buildFullRow('الشبكية:', 'يمين ${exam.retinaExamOd ?? '-'} | يسار ${exam.retinaExamOs ?? '-'}'),
+          if (exam.opticNerveOd != null || exam.opticNerveOs != null)
+            _buildFullRow('العصب البصري:', 'يمين ${exam.opticNerveOd ?? '-'} | يسار ${exam.opticNerveOs ?? '-'}'),
+          if (exam.cdTextOd != null || exam.cdTextOs != null)
+            _buildFullRow('C/D:', 'يمين ${exam.cdTextOd ?? '-'} | يسار ${exam.cdTextOs ?? '-'}'),
+          if (exam.iopFindingOd != null || exam.iopFindingOs != null)
+            _buildFullRow('ضغط العين:', 'يمين ${exam.iopFindingOd ?? '-'} | يسار ${exam.iopFindingOs ?? '-'}'),
           if (exam.slitLampFindings != null) _buildFullRow('المصباح الشقي:', exam.slitLampFindings!),
           if (exam.fundusFindings != null) _buildFullRow('قاع العين:', exam.fundusFindings!),
           pw.SizedBox(height: 15),
@@ -160,7 +186,7 @@ class PdfGenerator {
                 child: pw.Column(
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
-                    pw.Text('• ${p.drugName}', style: pw.TextStyle(font: fontBold)),
+                    pw.Text('• ${p.category == null || p.category!.isEmpty ? '' : '${p.category}: '}${p.drugName}', style: pw.TextStyle(font: fontBold)),
                     if (p.dosage != null || p.frequency != null || p.duration != null)
                       pw.Text('الجرعة: ${p.dosage ?? '-'} | التكرار: ${p.frequency ?? '-'} | المدة: ${p.duration ?? '-'}'),
                     if (p.notes != null && p.notes!.isNotEmpty)

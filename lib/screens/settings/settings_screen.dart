@@ -324,6 +324,14 @@ class _SettingsScreenState extends State<SettingsScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            if (!AppConfig.isOrthopedic)
+              _section('الهوية البصرية', Icons.palette_outlined, [
+                const Text(
+                  'ألوان العيادة ثابتة حسب هوية الدكتور معاذ إبراهيم: تركواز وذهبي.',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6),
+                ),
+              ])
+            else
             _section('تخصيص المظهر', Icons.color_lens_outlined, [
               Text('لون التطبيق الأساسي', style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.bold)),
               SizedBox(height: 12),

@@ -8,6 +8,9 @@ class CustomTagsInput extends StatefulWidget {
   final Function(List<String>) onTagsChanged;
   final IconData? prefixIcon;
   final bool showSuggestionsAsButtons;
+  final void Function(String value)? onDeleteSuggestion;
+  final void Function(String value)? onAddSuggestion;
+  final bool compact;
 
   const CustomTagsInput({
     super.key,
@@ -17,6 +20,9 @@ class CustomTagsInput extends StatefulWidget {
     required this.onTagsChanged,
     this.prefixIcon,
     this.showSuggestionsAsButtons = false,
+    this.onDeleteSuggestion,
+    this.onAddSuggestion,
+    this.compact = false,
   });
 
   @override
@@ -38,10 +44,23 @@ class _CustomTagsInputState extends State<CustomTagsInput> {
   @override
   void didUpdateWidget(CustomTagsInput oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.suggestions != widget.suggestions) {
+    if (!_sameList(oldWidget.initialTags, widget.initialTags)) {
+      _tags = List.from(widget.initialTags);
+    }
+    if (!_sameList(oldWidget.suggestions, widget.suggestions) ||
+        !_sameList(oldWidget.initialTags, widget.initialTags)) {
       _localSuggestions = List.from(widget.suggestions);
       _syncSuggestions();
     }
+  }
+
+  bool _sameList(List<String> a, List<String> b) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   void _syncSuggestions() {
@@ -60,7 +79,7 @@ class _CustomTagsInputState extends State<CustomTagsInput> {
         _tags.add(tag);
       }
     });
-    widget.onTagsChanged(_tags);
+    widget.onTagsChanged(List<String>.from(_tags));
   }
 
   void _showAddDialog() {
@@ -109,21 +128,53 @@ class _CustomTagsInputState extends State<CustomTagsInput> {
 
   void _addNewTag(String val) {
     final t = val.trim();
-    if (t.isNotEmpty) {
-      setState(() {
-        if (!_localSuggestions.contains(t)) {
-          _localSuggestions.add(t);
-        }
-        if (!_tags.contains(t)) {
-          _tags.add(t);
-        }
-      });
-      widget.onTagsChanged(_tags);
-    }
+    if (t.isEmpty) return;
+    setState(() {
+      if (!_localSuggestions.contains(t)) {
+        _localSuggestions.add(t);
+      }
+      if (!_tags.contains(t)) {
+        _tags.add(t);
+      }
+    });
+    widget.onAddSuggestion?.call(t);
+    widget.onTagsChanged(List<String>.from(_tags));
+  }
+
+  Future<void> _deleteSuggestion(String value) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الاقتراح',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: Text('هل تريد حذف "$value" من الاقتراحات المحفوظة؟',
+            style: const TextStyle(fontFamily: 'Cairo')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _localSuggestions.remove(value);
+      _tags.remove(value);
+    });
+    widget.onTagsChanged(List<String>.from(_tags));
+    widget.onDeleteSuggestion?.call(value);
   }
 
   @override
   Widget build(BuildContext context) {
+    final padH = widget.compact ? 8.0 : 12.0;
+    final padV = widget.compact ? 4.0 : 8.0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -139,43 +190,61 @@ class _CustomTagsInputState extends State<CustomTagsInput> {
           const SizedBox(height: 8),
         ],
         Wrap(
-          spacing: 8,
-          runSpacing: 8,
+          spacing: 6,
+          runSpacing: 6,
           children: [
             ..._localSuggestions.map((s) {
               final isSelected = _tags.contains(s);
-              return GestureDetector(
-                onTap: () => _toggleTag(s),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 150),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color:
-                        isSelected ? AppColors.primary : AppColors.background,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                        color:
-                            isSelected ? AppColors.primary : AppColors.border),
-                  ),
-                  child: Text(
-                    s,
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 12,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w600,
-                      color: isSelected ? Colors.white : AppColors.textPrimary,
+              final fg = isSelected ? Colors.white : AppColors.textPrimary;
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 150),
+                padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
+                decoration: BoxDecoration(
+                  color: isSelected ? AppColors.primary : AppColors.background,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                      color: isSelected ? AppColors.primary : AppColors.border),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    InkWell(
+                      onTap: () => _toggleTag(s),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 180),
+                        child: Text(
+                          s,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: widget.compact ? 11 : 12,
+                            fontWeight:
+                                isSelected ? FontWeight.w700 : FontWeight.w600,
+                            color: fg,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
+                    if (widget.onDeleteSuggestion != null) ...[
+                      const SizedBox(width: 4),
+                      InkWell(
+                        onTap: () => _deleteSuggestion(s),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Icon(Icons.close,
+                            size: 13,
+                            color: isSelected
+                                ? Colors.white
+                                : AppColors.textSecondary),
+                      ),
+                    ],
+                  ],
                 ),
               );
             }),
             GestureDetector(
               onTap: _showAddDialog,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                padding: EdgeInsets.symmetric(horizontal: padH, vertical: padV),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(8),
@@ -184,13 +253,13 @@ class _CustomTagsInputState extends State<CustomTagsInput> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.add, size: 16, color: AppColors.primary),
-                    SizedBox(width: 4),
+                    Icon(Icons.add, size: 14, color: AppColors.primary),
+                    const SizedBox(width: 2),
                     Text(
                       'إضافة',
                       style: TextStyle(
                         fontFamily: 'Cairo',
-                        fontSize: 12,
+                        fontSize: widget.compact ? 11 : 12,
                         fontWeight: FontWeight.w700,
                         color: AppColors.primary,
                       ),

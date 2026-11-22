@@ -73,6 +73,30 @@ class _SuggestionTextFieldState extends State<SuggestionTextField> {
     return _parts(text).contains(suggestion);
   }
 
+  Future<void> _confirmDelete(String suggestion) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الاقتراح',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: Text('هل تريد حذف "$suggestion" من الاقتراحات المحفوظة؟',
+            style: const TextStyle(fontFamily: 'Cairo')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) widget.onDelete?.call(suggestion);
+  }
+
   void _apply(String suggestion) {
     final current = widget.controller.text.trim();
     String next;
@@ -177,7 +201,7 @@ class _SuggestionTextFieldState extends State<SuggestionTextField> {
                       ),
                       if (widget.onDelete != null)
                         InkWell(
-                          onTap: () => widget.onDelete!(suggestion),
+                          onTap: () => _confirmDelete(suggestion),
                           borderRadius: BorderRadius.circular(12),
                           child: Padding(
                             padding: const EdgeInsets.all(4),

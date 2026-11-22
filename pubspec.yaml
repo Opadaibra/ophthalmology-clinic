@@ -51,6 +51,7 @@ flutter:
   assets:
     - assets/icon.png
     - assets/eye_icon.png
+    - assets/brand/clinic_card.png
 
 flutter_launcher_icons:
   android: true

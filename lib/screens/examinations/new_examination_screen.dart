@@ -12,10 +12,9 @@ import '../../data/repositories/prescription_repository.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/suggestion_text_field.dart';
-import '../../widgets/custom_autocomplete_field.dart';
-import '../../widgets/custom_tags_input.dart';
 import '../../widgets/eye_examination_widget.dart';
 import '../../widgets/prescription_widget.dart';
+import '../../widgets/specialized_exam_table.dart';
 import '../../data/repositories/options_repository.dart';
 
 class NewExaminationScreen extends StatefulWidget {
@@ -35,14 +34,15 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
 
   // Controllers
   final _complaintCtrl = TextEditingController();
-  final _diagnosisCodeCtrl = TextEditingController();
   final _diagnosisNotesCtrl = TextEditingController();
-  List<String> _slitLampTags = [];
-  List<String> _fundusTags = [];
-  List<String> _maculaOdTags = [];
-  List<String> _maculaOsTags = [];
-  List<String> _retinaOdTags = [];
-  List<String> _retinaOsTags = [];
+  final _eyeMovementNoteCtrl = TextEditingController();
+  final Map<String, List<String>> _findings = {
+    for (final row in specializedFindingRows) ...{
+      row.odField: <String>[],
+      row.osField: <String>[],
+    },
+  };
+  final Set<String> _eyeMovements = {};
   final _notesCtrl = TextEditingController();
   final _visitSummaryCtrl = TextEditingController();
   final _radiologyCtrl = TextEditingController();
@@ -52,7 +52,6 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   DateTime _examDate = DateTime.now();
 
   // State
-  String? _symptomDuration;
   String? _diagnosisType;
   EyeData _odData = EyeData();
   EyeData _osData = EyeData();
@@ -81,6 +80,9 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
         opts.loadOptions('treatment');
       } else {
         opts.loadOptions('chief_complaint');
+        for (final row in specializedFindingRows) {
+          opts.loadOptions(row.category);
+        }
       }
     });
   }
@@ -92,50 +94,17 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     _labCtrl.text = e.labExam ?? '';
     _investigationsCtrl.text = e.investigations ?? '';
     _treatmentCtrl.text = e.treatment ?? '';
-    _diagnosisCodeCtrl.text = e.diagnosisCode ?? '';
     _diagnosisNotesCtrl.text = e.diagnosisNotes ?? '';
+    _eyeMovementNoteCtrl.text = e.eyeMovementsNote ?? '';
+    _eyeMovements
+      ..clear()
+      ..addAll(_splitTags(e.eyeMovements));
+    _loadFindings(e);
     if (!keepDate) {
       final parsed = DateTime.tryParse(e.examinationDate);
       if (parsed != null) _examDate = parsed;
     }
-    _slitLampTags = e.slitLampFindings
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _fundusTags = e.fundusFindings
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _maculaOdTags = e.maculaOd
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _maculaOsTags = e.maculaOs
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _retinaOdTags = e.retinaVesselsOd
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
-    _retinaOsTags = e.retinaVesselsOs
-            ?.split(',')
-            .map((e) => e.trim())
-            .where((e) => e.isNotEmpty)
-            .toList() ??
-        [];
     _notesCtrl.text = e.notes ?? '';
-    _symptomDuration = e.symptomDuration;
     _diagnosisType = e.diagnosisType;
     _odData = EyeData(
       ucvaFar: e.odUcvaFar,
@@ -181,8 +150,8 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   void dispose() {
     _scrollCtrl.dispose();
     _complaintCtrl.dispose();
-    _diagnosisCodeCtrl.dispose();
     _diagnosisNotesCtrl.dispose();
+    _eyeMovementNoteCtrl.dispose();
     _notesCtrl.dispose();
     _visitSummaryCtrl.dispose();
     _radiologyCtrl.dispose();
@@ -215,8 +184,10 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
         _prescriptions = previousPrescriptions.map((p) => PrescriptionModel(
           drugName: p.drugName,
           dosage: p.dosage,
+          frequency: p.frequency,
           duration: p.duration,
           notes: p.notes,
+          category: p.category,
         )).toList();
       });
       
@@ -233,6 +204,48 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  List<String> _splitTags(String? value) {
+    if (value == null || value.trim().isEmpty) return [];
+    return value
+        .split(RegExp(r'[،,\n]+'))
+        .map((part) => part.trim())
+        .where((part) => part.isNotEmpty)
+        .toList();
+  }
+
+  String? _joinTags(List<String>? tags) {
+    if (tags == null || tags.isEmpty) return null;
+    return tags.join('، ');
+  }
+
+  void _loadFindings(ExaminationModel e) {
+    final values = <String, String?>{
+      'eyelidsOd': e.eyelidsOd,
+      'eyelidsOs': e.eyelidsOs,
+      'conjunctivaOd': e.conjunctivaOd,
+      'conjunctivaOs': e.conjunctivaOs,
+      'anteriorChamberOd': e.anteriorChamberOd,
+      'anteriorChamberOs': e.anteriorChamberOs,
+      'lensOd': e.lensOd,
+      'lensOs': e.lensOs,
+      'vitreousOd': e.vitreousOd,
+      'vitreousOs': e.vitreousOs,
+      'retinaExamOd': e.retinaExamOd,
+      'retinaExamOs': e.retinaExamOs,
+      'opticNerveOd': e.opticNerveOd ?? e.opticDiscOd,
+      'opticNerveOs': e.opticNerveOs ?? e.opticDiscOs,
+      'cdTextOd': e.cdTextOd ?? e.cupDiscRatioOd?.toString(),
+      'cdTextOs': e.cdTextOs ?? e.cupDiscRatioOs?.toString(),
+      'iopFindingOd':
+          e.iopFindingOd ?? (e.iopOd == null ? null : e.iopOd!.round().toString()),
+      'iopFindingOs':
+          e.iopFindingOs ?? (e.iopOs == null ? null : e.iopOs!.round().toString()),
+    };
+    for (final entry in values.entries) {
+      _findings[entry.key] = _splitTags(entry.value);
     }
   }
 
@@ -327,10 +340,8 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       chiefComplaint: _complaintCtrl.text.trim().isEmpty
           ? null
           : _complaintCtrl.text.trim(),
-      symptomDuration: _symptomDuration,
-      diagnosisCode: _diagnosisCodeCtrl.text.trim().isEmpty
-          ? null
-          : _diagnosisCodeCtrl.text.trim(),
+      symptomDuration: widget.existingExam?.symptomDuration,
+      diagnosisCode: widget.existingExam?.diagnosisCode,
       diagnosisType: _diagnosisType,
       diagnosisNotes: _diagnosisNotesCtrl.text.trim().isEmpty
           ? null
@@ -369,12 +380,40 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       osCycloCyl: _osData.cycloCyl,
       osCycloAxis: _osData.cycloAxis,
       osAutoAdd: _osData.autoAdd,
-      slitLampFindings: _slitLampTags.isEmpty ? null : _slitLampTags.join(', '),
-      fundusFindings: _fundusTags.isEmpty ? null : _fundusTags.join(', '),
-      maculaOd: _maculaOdTags.isEmpty ? null : _maculaOdTags.join(', '),
-      maculaOs: _maculaOsTags.isEmpty ? null : _maculaOsTags.join(', '),
-      retinaVesselsOd: _retinaOdTags.isEmpty ? null : _retinaOdTags.join(', '),
-      retinaVesselsOs: _retinaOsTags.isEmpty ? null : _retinaOsTags.join(', '),
+      slitLampFindings: widget.existingExam?.slitLampFindings,
+      fundusFindings: widget.existingExam?.fundusFindings,
+      opticDiscOd: widget.existingExam?.opticDiscOd,
+      opticDiscOs: widget.existingExam?.opticDiscOs,
+      cupDiscRatioOd: widget.existingExam?.cupDiscRatioOd,
+      cupDiscRatioOs: widget.existingExam?.cupDiscRatioOs,
+      maculaOd: widget.existingExam?.maculaOd,
+      maculaOs: widget.existingExam?.maculaOs,
+      retinaVesselsOd: widget.existingExam?.retinaVesselsOd,
+      retinaVesselsOs: widget.existingExam?.retinaVesselsOs,
+      iopOd: widget.existingExam?.iopOd,
+      iopOs: widget.existingExam?.iopOs,
+      eyeMovements: _eyeMovements.isEmpty ? null : _eyeMovements.join('، '),
+      eyeMovementsNote: _eyeMovements.contains(ExaminationConstants.motilityOther)
+          ? _nullIfEmpty(_eyeMovementNoteCtrl.text)
+          : null,
+      eyelidsOd: _joinTags(_findings['eyelidsOd']),
+      eyelidsOs: _joinTags(_findings['eyelidsOs']),
+      conjunctivaOd: _joinTags(_findings['conjunctivaOd']),
+      conjunctivaOs: _joinTags(_findings['conjunctivaOs']),
+      anteriorChamberOd: _joinTags(_findings['anteriorChamberOd']),
+      anteriorChamberOs: _joinTags(_findings['anteriorChamberOs']),
+      lensOd: _joinTags(_findings['lensOd']),
+      lensOs: _joinTags(_findings['lensOs']),
+      vitreousOd: _joinTags(_findings['vitreousOd']),
+      vitreousOs: _joinTags(_findings['vitreousOs']),
+      retinaExamOd: _joinTags(_findings['retinaExamOd']),
+      retinaExamOs: _joinTags(_findings['retinaExamOs']),
+      opticNerveOd: _joinTags(_findings['opticNerveOd']),
+      opticNerveOs: _joinTags(_findings['opticNerveOs']),
+      cdTextOd: _joinTags(_findings['cdTextOd']),
+      cdTextOs: _joinTags(_findings['cdTextOs']),
+      iopFindingOd: _joinTags(_findings['iopFindingOd']),
+      iopFindingOs: _joinTags(_findings['iopFindingOs']),
       notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
       createdAt: widget.existingExam?.createdAt ?? now,
     );
@@ -392,31 +431,20 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       final opts = context.read<OptionsRepository>();
       for (final p in _prescriptions) {
         if (p.drugName.trim().isNotEmpty) {
-          opts.addDrug(p.drugName.trim());
+          opts.addDrug(p.drugName.trim(), category: p.category);
         }
       }
     }
 
-    // حفظ الخيارات الجديدة
     final opts = context.read<OptionsRepository>();
-    opts.rememberText('chief_complaint', _complaintCtrl.text, limit: 10);
-    for (final t in _slitLampTags) {
-      opts.addOption('slit_lamp', t);
-    }
-    for (final t in _fundusTags) {
-      opts.addOption('fundus', t);
-    }
-    for (final t in _maculaOdTags) {
-      opts.addOption('macula', t);
-    }
-    for (final t in _maculaOsTags) {
-      opts.addOption('macula', t);
-    }
-    for (final t in _retinaOdTags) {
-      opts.addOption('retina', t);
-    }
-    for (final t in _retinaOsTags) {
-      opts.addOption('retina', t);
+    opts.rememberList('chief_complaint', _complaintCtrl.text);
+    for (final row in specializedFindingRows) {
+      for (final tag in [
+        ...?_findings[row.odField],
+        ...?_findings[row.osField],
+      ]) {
+        opts.addOption(row.category, tag);
+      }
     }
 
     if (mounted) {
@@ -503,56 +531,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
           ),
         ],
       ),
-      body: AppConfig.isOrthopedic ? _buildOrthopedicExamBody() : Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // اللوحة الرئيسية
-          Expanded(
-            flex: 3,
-            child: SingleChildScrollView(
-              controller: _scrollCtrl,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildBasicInfo(),
-                  const SizedBox(height: 16),
-                  _buildEyeSection(),
-                  const SizedBox(height: 16),
-                  _buildSpecializedSection(),
-                  const SizedBox(height: 16),
-                  _buildPrescriptionSection(),
-                  const SizedBox(height: 24),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CustomButton(
-                          text: AppConfig.saveVisitLabel,
-                          onPressed: _isLoading ? null : _save,
-                          isLoading: _isLoading,
-                          isFullWidth: true,
-                          icon: Icons.save,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: CustomButton(
-                          text: 'إلغاء',
-                          onPressed: () => Navigator.pop(context),
-                          type: ButtonType.secondary,
-                          isFullWidth: true,
-                          isOutlined: true,
-                          icon: Icons.close,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+      body: AppConfig.isOrthopedic ? _buildOrthopedicExamBody() : _buildEyeExamBody(),
     );
   }
 
@@ -567,7 +546,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
             prefixIcon: Icons.chat_bubble_outline,
             hint: 'ما يشكو منه المريض...',
             maxLines: 2,
-            asList: false,
+            asList: true,
             onDelete: (value) => opts.deleteOption('chief_complaint', value),
             onDeleteAll: () => _confirmClearComplaints(opts),
           );
@@ -577,59 +556,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('مدة الأعراض',
-              style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600)),
-          const SizedBox(height: 6),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: ExaminationConstants.symptomDurations.map((d) {
-              final sel = _symptomDuration == d;
-              return GestureDetector(
-                onTap: () => setState(() => _symptomDuration = d),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: sel ? AppColors.primary : AppColors.unselectedButton,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(
-                        color: sel ? AppColors.primary : AppColors.border),
-                  ),
-                  child: Text(d,
-                      style: TextStyle(
-                          fontFamily: 'Cairo',
-                          fontSize: 12,
-                          fontWeight: sel ? FontWeight.w700 : FontWeight.w400,
-                          color: sel ? Colors.white : AppColors.textPrimary)),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-      const SizedBox(height: 12),
-      Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: CustomTextField(
-              label: 'رمز التشخيص (ICD-11)',
-              controller: _diagnosisCodeCtrl,
-              prefixIcon: Icons.code,
-              hint: 'مثال: H52.1',
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('نوع التشخيص',
+          const Text('نوع التشخيص',
                     style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 13,
@@ -668,9 +595,6 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                     );
                   }).toList(),
                 ),
-              ],
-            ),
-          ),
         ],
       ),
       const SizedBox(height: 12),
@@ -742,93 +666,155 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     if (ok == true) await opts.clearCategory('chief_complaint');
   }
 
-  Widget _buildEyeSection() {
-    return _card(
-        'فحص حدة النظر والقياسات الانكسارية', Icons.remove_red_eye_outlined, [
-      EyeExaminationWidget(
-        odData: _odData,
-        osData: _osData,
-        onOdChanged: (d) => setState(() => _odData = d),
-        onOsChanged: (d) => setState(() => _osData = d),
+  Widget _eyeEditors({required EyeExamPart part}) {
+    return EyeExaminationWidget(
+      part: part,
+      odData: _odData,
+      osData: _osData,
+      onOdChanged: (d) => setState(() => _odData = d),
+      onOsChanged: (d) => setState(() => _osData = d),
+    );
+  }
+
+  Widget _buildEyeExamBody() {
+    return SingleChildScrollView(
+      controller: _scrollCtrl,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    _buildBasicInfo(),
+                    const SizedBox(height: 16),
+                    _card('وصفة النظارة', Icons.remove_red_eye_outlined,
+                        [_eyeEditors(part: EyeExamPart.glasses)]),
+                    const SizedBox(height: 16),
+                    _card('قراءة الكمبيوتر', Icons.computer_outlined,
+                        [_eyeEditors(part: EyeExamPart.computer)]),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  children: [
+                    _card('القدرة البصرية', Icons.visibility_outlined,
+                        [_eyeEditors(part: EyeExamPart.acuity)]),
+                    const SizedBox(height: 16),
+                    _buildEyeMovements(),
+                    const SizedBox(height: 16),
+                    _buildPrescriptionSection(),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          _buildSpecializedSection(),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: CustomButton(
+                  text: AppConfig.saveVisitLabel,
+                  onPressed: _isLoading ? null : _save,
+                  isLoading: _isLoading,
+                  isFullWidth: true,
+                  icon: Icons.save,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: CustomButton(
+                  text: 'إلغاء',
+                  onPressed: () => Navigator.pop(context),
+                  type: ButtonType.secondary,
+                  isFullWidth: true,
+                  isOutlined: true,
+                  icon: Icons.close,
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
+    );
+  }
+
+  Widget _buildEyeMovements() {
+    return _card('حركات العين', Icons.swap_horiz_rounded, [
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: ExaminationConstants.eyeMovements.map((item) {
+          final selected = _eyeMovements.contains(item);
+          return InkWell(
+            onTap: () => setState(() {
+              if (item == ExaminationConstants.motilityNone) {
+                _eyeMovements
+                  ..clear()
+                  ..add(item);
+              } else {
+                _eyeMovements.remove(ExaminationConstants.motilityNone);
+                if (selected) {
+                  _eyeMovements.remove(item);
+                } else {
+                  _eyeMovements.add(item);
+                }
+              }
+            }),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+              decoration: BoxDecoration(
+                color: selected ? AppColors.primary : AppColors.unselectedButton,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                    color: selected ? AppColors.primary : AppColors.border),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    selected ? Icons.check_box : Icons.check_box_outline_blank,
+                    size: 16,
+                    color: selected ? Colors.white : AppColors.textSecondary,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(item,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                        color: selected ? Colors.white : AppColors.textPrimary,
+                      )),
+                ],
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+      if (_eyeMovements.contains(ExaminationConstants.motilityOther)) ...[
+        const SizedBox(height: 10),
+        CustomTextField(
+          label: 'وصف آخر',
+          controller: _eyeMovementNoteCtrl,
+          hint: 'اكتب الوصف...',
+        ),
+      ],
     ]);
   }
 
   Widget _buildSpecializedSection() {
     return _card('الفحوصات المتخصصة', Icons.biotech_outlined, [
-      Consumer<OptionsRepository>(
-        builder: (context, opts, child) {
-          return Column(
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: CustomTagsInput(
-                      label: 'نتائج المصباح الشقي (Slit Lamp)',
-                      initialTags: _slitLampTags,
-                      suggestions: opts.getOptions('slit_lamp'),
-                      onTagsChanged: (tags) => _slitLampTags = tags,
-                      showSuggestionsAsButtons: true,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: CustomTagsInput(
-                      label: 'نتائج قاع العين (Fundus)',
-                      initialTags: _fundusTags,
-                      suggestions: opts.getOptions('fundus'),
-                      onTagsChanged: (tags) => _fundusTags = tags,
-                      showSuggestionsAsButtons: true,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                      child: CustomTagsInput(
-                          label: 'البقعة الصفراء OD',
-                          initialTags: _maculaOdTags,
-                          suggestions: opts.getOptions('macula'),
-                          onTagsChanged: (tags) => _maculaOdTags = tags,
-                          showSuggestionsAsButtons: true)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: CustomTagsInput(
-                          label: 'البقعة الصفراء OS',
-                          initialTags: _maculaOsTags,
-                          suggestions: opts.getOptions('macula'),
-                          onTagsChanged: (tags) => _maculaOsTags = tags,
-                          showSuggestionsAsButtons: true)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                      child: CustomTagsInput(
-                          label: 'الأوعية الدموية للشبكية OD',
-                          initialTags: _retinaOdTags,
-                          suggestions: opts.getOptions('retina'),
-                          onTagsChanged: (tags) => _retinaOdTags = tags,
-                          showSuggestionsAsButtons: true)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                      child: CustomTagsInput(
-                          label: 'الأوعية الدموية للشبكية OS',
-                          initialTags: _retinaOsTags,
-                          suggestions: opts.getOptions('retina'),
-                          onTagsChanged: (tags) => _retinaOsTags = tags,
-                          showSuggestionsAsButtons: true)),
-                ],
-              ),
-            ],
-          );
-        },
+      SpecializedExamTable(
+        findings: _findings,
+        onChanged: (field, tags) => _findings[field] = tags,
       ),
       const SizedBox(height: 12),
       CustomTextField(
@@ -926,12 +912,8 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                           hint: 'نتيجة الفحص السريري...',
                           maxLines: 4,
                           asList: false,
-                          onDelete: (value) async {
-                            if (await _confirmDelete(
-                                'حذف الاقتراح', 'حذف "$value"؟')) {
-                              await opts.deleteOption('visit_summary', value);
-                            }
-                          },
+                          onDelete: (value) =>
+                              opts.deleteOption('visit_summary', value),
                           onDeleteAll: () => _confirmClearSuggestions(
                               opts, 'visit_summary', 'الفحص السريري'),
                         ),
@@ -944,12 +926,8 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                           hint: 'نتيجة الصور والأشعة...',
                           maxLines: 3,
                           asList: false,
-                          onDelete: (value) async {
-                            if (await _confirmDelete(
-                                'حذف الاقتراح', 'حذف "$value"؟')) {
-                              await opts.deleteOption('radiology_exam', value);
-                            }
-                          },
+                          onDelete: (value) =>
+                              opts.deleteOption('radiology_exam', value),
                           onDeleteAll: () => _confirmClearSuggestions(
                               opts, 'radiology_exam', 'الفحص الشعاعي'),
                         ),
@@ -962,12 +940,8 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                           hint: 'نتيجة التحاليل المخبرية...',
                           maxLines: 3,
                           asList: false,
-                          onDelete: (value) async {
-                            if (await _confirmDelete(
-                                'حذف الاقتراح', 'حذف "$value"؟')) {
-                              await opts.deleteOption('lab_exam', value);
-                            }
-                          },
+                          onDelete: (value) =>
+                              opts.deleteOption('lab_exam', value),
                           onDeleteAll: () => _confirmClearSuggestions(
                               opts, 'lab_exam', 'الفحص المخبري'),
                         ),
@@ -988,12 +962,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                           prefixIcon: Icons.medication_outlined,
                           hint: 'الخطة العلاجية...',
                           maxLines: 3,
-                          onDelete: (value) async {
-                            if (await _confirmDelete(
-                                'حذف الاقتراح', 'حذف "$value"؟')) {
-                              await opts.deleteOption('treatment', value);
-                            }
-                          },
+                          onDelete: (value) => opts.deleteOption('treatment', value),
                           onDeleteAll: () => _confirmClearSuggestions(
                               opts, 'treatment', 'العلاج'),
                         ),
@@ -1058,6 +1027,12 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
+        border: Border(
+          top: BorderSide(
+            color: AppConfig.isOrthopedic ? Colors.transparent : AppColors.gold,
+            width: 3,
+          ),
+        ),
         boxShadow: const [
           BoxShadow(
               color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))

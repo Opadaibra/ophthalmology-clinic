@@ -22,6 +22,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
   bool _isSearching = false;
   int _currentPage = 0;
   static int _pageSize = 15;
+  String? _branchFilter;
 
   @override
   void initState() {
@@ -39,6 +40,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
     await context.read<PatientRepository>().loadAllPatients(
           limit: _pageSize,
           offset: _currentPage * _pageSize,
+          clinicBranch: AppConfig.isOrthopedic ? null : _branchFilter,
         );
     if (mounted) {
       setState(() {
@@ -58,7 +60,10 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
     await context.read<PatientRepository>().search(query);
     if (mounted) {
       setState(() {
-        _displayList = context.read<PatientRepository>().searchResults;
+        final results = context.read<PatientRepository>().searchResults;
+        _displayList = (_branchFilter == null || AppConfig.isOrthopedic)
+            ? results
+            : results.where((p) => p.clinicBranch == _branchFilter).toList();
       });
     }
   }
@@ -202,6 +207,21 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
               ],
             ),
           ),
+          if (!AppConfig.isOrthopedic)
+            Container(
+              color: Colors.white,
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+              child: Row(
+                children: [
+                  _branchChip('الكل', null),
+                  const SizedBox(width: 8),
+                  for (final branch in AppConfig.clinicBranches) ...[
+                    _branchChip(AppConfig.clinicLabel(branch), branch),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
           // إحصاء
           Container(
             color: AppColors.primaryVeryLight,
@@ -285,6 +305,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                 _headerCell('الهاتف', flex: 2),
                 _headerCell('العمر', flex: 1),
                 _headerCell('الجنس', flex: 1),
+                if (!AppConfig.isOrthopedic) _headerCell('العيادة', flex: 2),
                 _headerCell('إجراءات', flex: 3),
               ],
             ),
@@ -316,6 +337,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                       _dataCell(p.phone ?? '-', flex: 2),
                       _dataCell(p.ageDisplay, flex: 1),
                       _dataCell(p.gender, flex: 1),
+                      if (!AppConfig.isOrthopedic) _branchCell(p),
                       Expanded(
                         flex: 3,
                         child: Padding(
@@ -362,6 +384,38 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
     );
   }
 
+  Widget _branchChip(String label, String? value) {
+    final selected = _branchFilter == value;
+    return InkWell(
+      onTap: () {
+        setState(() {
+          _branchFilter = value;
+          _currentPage = 0;
+        });
+        if (_searchCtrl.text.trim().isEmpty) {
+          _load();
+        } else {
+          _search(_searchCtrl.text);
+        }
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? AppColors.primary : AppColors.background,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: selected ? AppColors.primary : AppColors.border),
+        ),
+        child: Text(label,
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: selected ? Colors.white : AppColors.textPrimary,
+            )),
+      ),
+    );
+  }
+
   Widget _headerCell(String text, {int flex = 1}) {
     return Expanded(
       flex: flex,
@@ -376,6 +430,35 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
             color: Colors.white,
           ),
           textAlign: TextAlign.center,
+        ),
+      ),
+    );
+  }
+
+  Widget _branchCell(PatientModel p) {
+    final label = AppConfig.clinicLabel(p.clinicBranch);
+    final isDaraa = label == AppConfig.clinicDaraa;
+    return Expanded(
+      flex: 2,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 8),
+        child: Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: isDaraa ? const Color(0xFFF8F1DE) : AppColors.primaryVeryLight,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              label,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: isDaraa ? const Color(0xFF8A6A32) : AppColors.primary,
+              ),
+            ),
+          ),
         ),
       ),
     );

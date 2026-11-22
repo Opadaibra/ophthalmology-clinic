@@ -49,6 +49,7 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
   List<String> _familyTags = [];
 
   String _gender = 'ذكر';
+  String _clinicBranch = AppConfig.clinicDamascus;
   DateTime? _birthDate;
   int _ageYears = 0;
   int _ageMonths = 0;
@@ -85,6 +86,7 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
     _surgicalTags = p?.surgicalHistory?.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList() ?? [];
     _familyTags = p?.familyHistory?.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList() ?? [];
     _gender = p?.gender ?? 'ذكر';
+    _clinicBranch = p?.clinicBranch ?? AppConfig.clinicDamascus;
     _ageYears = p?.ageYears ?? 0;
     _ageMonths = p?.ageMonths ?? 0;
     if (p?.birthDate != null) {
@@ -188,6 +190,7 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
           ? existing?.familyHistory
           : (_familyTags.isEmpty ? null : _familyTags.join(', ')),
       notes: AppConfig.isOrthopedic ? _nullIfEmpty(_notesCtrl.text) : existing?.notes,
+      clinicBranch: AppConfig.isOrthopedic ? existing?.clinicBranch : _clinicBranch,
     );
 
     // حفظ الخيارات الجديدة
@@ -388,6 +391,47 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      const Text('مكان العيادة',
+                          style: TextStyle(
+                              fontFamily: 'Cairo',
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: AppConfig.clinicBranches.map((branch) {
+                          final selected = _clinicBranch == branch;
+                          return Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: InkWell(
+                              onTap: () => setState(() => _clinicBranch = branch),
+                              child: AnimatedContainer(
+                                duration: const Duration(milliseconds: 150),
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 18, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: selected ? AppColors.primary : Colors.white,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                    color: selected
+                                        ? AppColors.primary
+                                        : AppColors.border,
+                                  ),
+                                ),
+                                child: Text(AppConfig.clinicLabel(branch),
+                                    style: TextStyle(
+                                      fontFamily: 'Cairo',
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                      color: selected
+                                          ? Colors.white
+                                          : AppColors.textPrimary,
+                                    )),
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: 12),
                       CustomTextField(
                         label: 'المهنة',
                         controller: _occupationCtrl,
@@ -446,6 +490,9 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         initialTags: _chronicTags,
                         suggestions: opts.getOptions('chronic'),
                         onTagsChanged: (tags) => _chronicTags = tags,
+                        onAddSuggestion: (value) => opts.addOption('chronic', value),
+                        onDeleteSuggestion: (value) =>
+                            opts.deleteOption('chronic', value),
                         prefixIcon: Icons.sick_outlined,
                         showSuggestionsAsButtons: true,
                       ),
@@ -455,6 +502,9 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         initialTags: _allergyTags,
                         suggestions: opts.getOptions('allergy'),
                         onTagsChanged: (tags) => _allergyTags = tags,
+                        onAddSuggestion: (value) => opts.addOption('allergy', value),
+                        onDeleteSuggestion: (value) =>
+                            opts.deleteOption('allergy', value),
                         prefixIcon: Icons.warning_amber_outlined,
                         showSuggestionsAsButtons: true,
                       ),
@@ -464,6 +514,9 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         initialTags: _surgicalTags,
                         suggestions: opts.getOptions('surgical'),
                         onTagsChanged: (tags) => _surgicalTags = tags,
+                        onAddSuggestion: (value) => opts.addOption('surgical', value),
+                        onDeleteSuggestion: (value) =>
+                            opts.deleteOption('surgical', value),
                         prefixIcon: Icons.local_hospital_outlined,
                         showSuggestionsAsButtons: true,
                       ),
@@ -473,6 +526,9 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         initialTags: _familyTags,
                         suggestions: opts.getOptions('family'),
                         onTagsChanged: (tags) => _familyTags = tags,
+                        onAddSuggestion: (value) => opts.addOption('family', value),
+                        onDeleteSuggestion: (value) =>
+                            opts.deleteOption('family', value),
                         prefixIcon: Icons.family_restroom_outlined,
                         showSuggestionsAsButtons: true,
                       ),
@@ -667,11 +723,8 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         prefixIcon: Icons.medical_information_outlined,
                         hint: 'اكتب السوابق المرضية، وستُحفظ كاقتراح',
                         maxLines: 2,
-                        onDelete: (value) async {
-                          if (await _confirmDelete('حذف الاقتراح', 'حذف "$value"؟')) {
-                            await opts.deleteOption('medical_history', value);
-                          }
-                        },
+                        onDelete: (value) =>
+                            opts.deleteOption('medical_history', value),
                         onDeleteAll: () async {
                           if (await _confirmDelete(
                               'حذف الاقتراحات', 'هل تريد حذف كل اقتراحات السوابق المرضية؟')) {
@@ -687,11 +740,8 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         prefixIcon: Icons.local_hospital_outlined,
                         hint: 'اكتب السوابق الجراحية، وستُحفظ كاقتراح',
                         maxLines: 2,
-                        onDelete: (value) async {
-                          if (await _confirmDelete('حذف الاقتراح', 'حذف "$value"؟')) {
-                            await opts.deleteOption('surgical_history', value);
-                          }
-                        },
+                        onDelete: (value) =>
+                            opts.deleteOption('surgical_history', value),
                         onDeleteAll: () async {
                           if (await _confirmDelete(
                               'حذف الاقتراحات', 'هل تريد حذف كل اقتراحات السوابق الجراحية؟')) {

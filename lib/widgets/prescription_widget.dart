@@ -4,14 +4,12 @@ import '../core/constants/app_colors.dart';
 import '../core/constants/examination_constants.dart';
 import '../data/models/prescription_model.dart';
 import '../data/repositories/options_repository.dart';
-import 'custom_text_field.dart';
-import 'custom_autocomplete_field.dart';
 
 class PrescriptionWidget extends StatefulWidget {
   final List<PrescriptionModel> prescriptions;
   final Function(List<PrescriptionModel>) onChanged;
 
-  PrescriptionWidget({
+  const PrescriptionWidget({
     super.key,
     required this.prescriptions,
     required this.onChanged,
@@ -30,356 +28,264 @@ class _PrescriptionWidgetState extends State<PrescriptionWidget> {
     _items = List.from(widget.prescriptions);
   }
 
-  void _addDrug() {
-    setState(() {
-      _items.add(PrescriptionModel.empty());
-    });
-    widget.onChanged(_items);
+  @override
+  void didUpdateWidget(PrescriptionWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.prescriptions != widget.prescriptions) {
+      _items = List.from(widget.prescriptions);
+    }
   }
 
-  void _removeDrug(int index) {
-    setState(() {
-      _items.removeAt(index);
-    });
-    widget.onChanged(_items);
+  void _emit() => widget.onChanged(List<PrescriptionModel>.from(_items));
+
+  bool _matchesCategory(String? itemCategory, String category) {
+    if (category.isEmpty) {
+      return itemCategory == null ||
+          itemCategory.isEmpty ||
+          !ExaminationConstants.medicineCategories.contains(itemCategory);
+    }
+    return itemCategory == category;
   }
 
-  void _update(int index, PrescriptionModel updated) {
+  bool _selected(String category, String name) {
+    return _items.any(
+        (p) => p.drugName == name && _matchesCategory(p.category, category));
+  }
+
+  void _toggle(String category, String name) {
     setState(() {
-      _items[index] = updated;
+      if (_selected(category, name)) {
+        _items.removeWhere(
+            (p) => p.drugName == name && _matchesCategory(p.category, category));
+      } else {
+        _items.add(PrescriptionModel(
+          drugName: name,
+          category: category.isEmpty ? null : category,
+        ));
+      }
     });
-    widget.onChanged(_items);
+    _emit();
+  }
+
+  Future<void> _deleteCatalogDrug(String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الدواء',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: Text('هل تريد حذف "$name" من الأدوية المحفوظة؟',
+            style: const TextStyle(fontFamily: 'Cairo')),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _items.removeWhere((p) => p.drugName == name));
+    _emit();
+    await context.read<OptionsRepository>().deleteDrug(name);
+  }
+
+  Future<void> _addCatalogDrug(String category) async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة دواء',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          style: const TextStyle(fontFamily: 'Cairo'),
+          decoration: const InputDecoration(
+            hintText: 'اسم الدواء',
+            hintStyle: TextStyle(fontFamily: 'Cairo'),
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إضافة', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+        ],
+      ),
+    );
+    if (name == null || name.isEmpty || !mounted) return;
+    await context.read<OptionsRepository>().addDrug(name, category: category);
+    if (!_selected(category, name)) _toggle(category, name);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
+    return Consumer<OptionsRepository>(
+      builder: (context, opts, _) {
+        final extras = opts.uncategorizedDrugs;
+        final hasLoose = _items.any((p) =>
+            p.category == null ||
+            p.category!.isEmpty ||
+            !ExaminationConstants.medicineCategories.contains(p.category));
+        return Column(
           children: [
-            Icon(Icons.medication_rounded, color: AppColors.primary, size: 20),
-            SizedBox(width: 8),
-            Text(
-              'الأدوية الموصوفة',
-              style: TextStyle(
-                fontFamily: 'Cairo',
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: AppColors.textPrimary,
+            for (final category in ExaminationConstants.medicineCategories)
+              _panel(
+                category,
+                ExaminationConstants.medicineCategoryTitle(category),
+                opts.drugsIn(category).map((d) => d.name).toList(),
               ),
+            if (extras.isNotEmpty || hasLoose)
+              _panel(
+                '',
+                'غير مصنّف',
+                extras.map((d) => d.name).toList(),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _panel(
+    String category,
+    String title,
+    List<String> names,
+  ) {
+    final selected = _items.where((p) {
+      if (category.isEmpty) {
+        return p.category == null ||
+            p.category!.isEmpty ||
+            !ExaminationConstants.medicineCategories.contains(p.category);
+      }
+      return p.category == category;
+    }).toList();
+    final selectedNames = selected.map((p) => p.drugName).toSet();
+    final chipNames = <String>{
+      ...names,
+      ...selectedNames,
+    }.toList();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: selected.isNotEmpty,
+          tilePadding: const EdgeInsets.symmetric(horizontal: 12),
+          childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+          title: Text(
+            title,
+            style: const TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
             ),
-            Spacer(),
-            TextButton.icon(
-              onPressed: _addDrug,
-              icon: Icon(Icons.add_circle_outline, size: 16),
-              label: Text(
-                'إضافة دواء',
-                style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.w600),
+          ),
+          trailing: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    '${selected.length}',
+                    style: const TextStyle(
+                        fontFamily: 'Cairo', color: Colors.white, fontSize: 12),
+                  ),
+                ),
+              const Icon(Icons.expand_more),
+            ],
+          ),
+          children: [
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 6,
+                children: [
+                  for (final name in chipNames)
+                    _catalogChip(category, name, selectedNames.contains(name)),
+                  if (category.isNotEmpty)
+                    InkWell(
+                      onTap: () => _addCatalogDrug(category),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: AppColors.primary),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.add, size: 14, color: AppColors.primary),
+                            const SizedBox(width: 2),
+                            Text('إضافة',
+                                style: TextStyle(
+                                    fontFamily: 'Cairo',
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary)),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
               ),
-              style: TextButton.styleFrom(foregroundColor: AppColors.primary),
             ),
           ],
         ),
-        SizedBox(height: 8),
-        if (_items.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: AppColors.background,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: AppColors.border, style: BorderStyle.solid),
-            ),
-            child: Column(
-              children: [
-                Icon(Icons.medication_outlined, color: AppColors.textLight, size: 32),
-                SizedBox(height: 8),
-                Text(
-                  'لا توجد أدوية مضافة\nاضغط "إضافة دواء" لإضافة دواء جديد',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 13,
-                    color: AppColors.textLight,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else
-          ListView.separated(
-            shrinkWrap: true,
-            physics: NeverScrollableScrollPhysics(),
-            itemCount: _items.length,
-            separatorBuilder: (_, __) => SizedBox(height: 8),
-            itemBuilder: (context, index) {
-              return _DrugCard(
-                index: index,
-                item: _items[index],
-                onChanged: (updated) => _update(index, updated),
-                onRemove: () => _removeDrug(index),
-              );
-            },
-          ),
-      ],
+      ),
     );
   }
-}
 
-class _DrugCard extends StatefulWidget {
-  final int index;
-  final PrescriptionModel item;
-  final Function(PrescriptionModel) onChanged;
-  final VoidCallback onRemove;
-
-  _DrugCard({
-    required this.index,
-    required this.item,
-    required this.onChanged,
-    required this.onRemove,
-  });
-
-  @override
-  State<_DrugCard> createState() => _DrugCardState();
-}
-
-class _DrugCardState extends State<_DrugCard> {
-  late TextEditingController _nameCtrl;
-  late TextEditingController _dosageCtrl;
-  late TextEditingController _notesCtrl;
-
-  @override
-  void initState() {
-    super.initState();
-    _nameCtrl = TextEditingController(text: widget.item.drugName);
-    _dosageCtrl = TextEditingController(text: widget.item.dosage);
-    _notesCtrl = TextEditingController(text: widget.item.notes);
-
-    _nameCtrl.addListener(_notify);
-    _dosageCtrl.addListener(_notify);
-    _notesCtrl.addListener(_notify);
-  }
-
-  @override
-  void dispose() {
-    _nameCtrl.removeListener(_notify);
-    _dosageCtrl.removeListener(_notify);
-    _notesCtrl.removeListener(_notify);
-    _nameCtrl.dispose();
-    _dosageCtrl.dispose();
-    _notesCtrl.dispose();
-    super.dispose();
-  }
-
-  void _notify() {
-    widget.onChanged(widget.item.copyWith(
-      drugName: _nameCtrl.text,
-      dosage: _dosageCtrl.text,
-      notes: _notesCtrl.text,
-    ));
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget _catalogChip(String category, String name, bool selected) {
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.primaryVeryLight, width: 1.5),
-        boxShadow: [
-          BoxShadow(color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2)),
-        ],
+        color: selected ? AppColors.primary : AppColors.background,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: selected ? AppColors.primary : AppColors.border),
       ),
-      child: Column(
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          // رأس البطاقة
-          Container(
-            padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: BoxDecoration(
-              color: AppColors.primaryVeryLight,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(10),
-                topRight: Radius.circular(10),
+          InkWell(
+            onTap: () => _toggle(category, name),
+            child: Text(
+              name,
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : AppColors.textPrimary,
               ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 24,
-                  height: 24,
-                  decoration: BoxDecoration(
-                    color: AppColors.primary,
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    '${widget.index + 1}',
-                    style: TextStyle(
-                      fontFamily: 'Cairo',
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-                SizedBox(width: 8),
-                Text(
-                  'وصف الدواء',
-                  style: TextStyle(
-                    fontFamily: 'Cairo',
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: AppColors.primary,
-                  ),
-                ),
-                Spacer(),
-                IconButton(
-                  onPressed: widget.onRemove,
-                  icon: Icon(Icons.delete_outline, color: AppColors.danger, size: 18),
-                  tooltip: 'حذف الدواء',
-                  padding: EdgeInsets.zero,
-                  constraints: BoxConstraints(minWidth: 28, minHeight: 28),
-                ),
-              ],
-            ),
           ),
-          // محتوى البطاقة
-          Padding(
-            padding: EdgeInsets.all(12),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      flex: 2,
-                      child: Consumer<OptionsRepository>(
-                        builder: (context, opts, child) {
-                          return CustomAutocompleteField(
-                            label: 'اسم الدواء',
-                            controller: _nameCtrl,
-                            suggestions: opts.drugs,
-                            prefixIcon: Icons.medication,
-                          );
-                        },
-                      ),
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: CustomTextField(
-                        label: 'الجرعة',
-                        controller: _dosageCtrl,
-                        hint: 'مثال: قطرة واحدة',
-                        onChanged: (_) => _notify(),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10),
-                // التكرار
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'التكرار',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: ExaminationConstants.frequencies.map((f) {
-                        final isSelected = widget.item.frequency == f;
-                        return GestureDetector(
-                          onTap: () => widget.onChanged(widget.item.copyWith(frequency: f)),
-                          child: AnimatedContainer(
-                            duration: Duration(milliseconds: 120),
-                            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: isSelected ? AppColors.success : AppColors.unselectedButton,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: isSelected ? AppColors.success : AppColors.border,
-                              ),
-                            ),
-                            child: Text(
-                              f,
-                              style: TextStyle(
-                                fontFamily: 'Cairo',
-                                fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                                color: isSelected ? Colors.white : AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10),
-                // المدة
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'المدة',
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Wrap(
-                      spacing: 4,
-                      runSpacing: 4,
-                      children: ExaminationConstants.treatmentDurations.map((d) {
-                        final isSelected = widget.item.duration == d;
-                        return GestureDetector(
-                          onTap: () => widget.onChanged(widget.item.copyWith(duration: d)),
-                          child: AnimatedContainer(
-                            duration: Duration(milliseconds: 120),
-                            padding: EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(
-                              color: isSelected ? AppColors.warning : AppColors.unselectedButton,
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: isSelected ? AppColors.warning : AppColors.border,
-                              ),
-                            ),
-                            child: Text(
-                              d,
-                              style: TextStyle(
-                                fontFamily: 'Cairo',
-                                fontSize: 11,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w400,
-                                color: isSelected ? Colors.white : AppColors.textPrimary,
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 10),
-                CustomTextField(
-                  label: 'ملاحظات الدواء',
-                  controller: _notesCtrl,
-                  isMultiline: true,
-                  maxLines: 2,
-                  hint: 'تعليمات إضافية...',
-                  onChanged: (_) => _notify(),
-                ),
-              ],
-            ),
+          const SizedBox(width: 4),
+          InkWell(
+            onTap: () => _deleteCatalogDrug(name),
+            child: Icon(Icons.close,
+                size: 13,
+                color: selected ? Colors.white : AppColors.textSecondary),
           ),
         ],
       ),

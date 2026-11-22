@@ -267,6 +267,15 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
             SizedBox(height: 12),
             _infoRow('الشكاية', e.chiefComplaint!, Icons.chat_bubble_outline),
           ],
+          if (e.eyeMovements?.isNotEmpty == true)
+            _infoRow(
+              'حركات العين',
+              [
+                e.eyeMovements,
+                if (e.eyeMovementsNote?.isNotEmpty == true) e.eyeMovementsNote,
+              ].join(' — '),
+              Icons.swap_horiz_rounded,
+            ),
           if (e.symptomDuration?.isNotEmpty == true)
             _infoRow('مدة الأعراض', e.symptomDuration!, Icons.timer_outlined),
           if (e.diagnosisCode?.isNotEmpty == true)
@@ -397,11 +406,24 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
       _EyeRowWidget(label: label, value: value);
 
   Widget _buildSpecializedCard(ExaminationModel e) {
-    final hasData = e.slitLampFindings?.isNotEmpty == true ||
+    final rows = <(String, String?, String?)>[
+      ('الأجفان', e.eyelidsOd, e.eyelidsOs),
+      ('ملتحمة القرنية', e.conjunctivaOd, e.conjunctivaOs),
+      ('البيت الأمامي', e.anteriorChamberOd, e.anteriorChamberOs),
+      ('العدسة', e.lensOd, e.lensOs),
+      ('الجسم الزجاجي', e.vitreousOd, e.vitreousOs),
+      ('الشبكية', e.retinaExamOd, e.retinaExamOs),
+      ('العصب البصري', e.opticNerveOd ?? e.opticDiscOd, e.opticNerveOs ?? e.opticDiscOs),
+      ('C/D', e.cdTextOd ?? e.cupDiscRatioOd?.toString(), e.cdTextOs ?? e.cupDiscRatioOs?.toString()),
+      ('ضغط العين', e.iopFindingOd ?? (e.iopOd == null ? null : e.iopOd!.round().toString()), e.iopFindingOs ?? (e.iopOs == null ? null : e.iopOs!.round().toString())),
+    ];
+    final visible = rows.where((r) =>
+        (r.$2?.isNotEmpty == true) || (r.$3?.isNotEmpty == true));
+    final hasLegacy = e.slitLampFindings?.isNotEmpty == true ||
         e.fundusFindings?.isNotEmpty == true ||
         e.maculaOd?.isNotEmpty == true ||
         e.maculaOs?.isNotEmpty == true;
-    if (!hasData) return const SizedBox.shrink();
+    if (visible.isEmpty && !hasLegacy) return const SizedBox.shrink();
     return Container(
       padding: EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -421,6 +443,12 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                   fontSize: 14,
                   fontWeight: FontWeight.w700)),
           Divider(height: 16),
+          for (final row in visible)
+            _infoRow(
+              row.$1,
+              'يمين: ${row.$2?.isNotEmpty == true ? row.$2 : '-'}  |  يسار: ${row.$3?.isNotEmpty == true ? row.$3 : '-'}',
+              Icons.remove_red_eye_outlined,
+            ),
           if (e.slitLampFindings?.isNotEmpty == true)
             _infoRow('المصباح الشقي', e.slitLampFindings!,
                 Icons.flashlight_on_outlined),

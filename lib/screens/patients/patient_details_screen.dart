@@ -5,8 +5,10 @@ import '../../core/constants/app_config.dart';
 import '../../core/utils/date_utils.dart';
 import '../../data/models/examination_model.dart';
 import '../../data/models/patient_model.dart';
+import '../../data/models/prescription_model.dart';
 import '../../data/repositories/examination_repository.dart';
 import '../../data/repositories/doctor_repository.dart';
+import '../../data/repositories/prescription_repository.dart';
 import '../../core/utils/pdf_generator.dart';
 import 'add_edit_patient_screen.dart';
 import '../examinations/new_examination_screen.dart';
@@ -21,12 +23,24 @@ class PatientDetailsScreen extends StatefulWidget {
 }
 
 class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
+  List<PatientMedicine> _medicines = [];
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ExaminationRepository>().loadForPatient(widget.patient.id!);
+      _loadMedicines();
     });
+  }
+
+  Future<void> _loadMedicines() async {
+    final id = widget.patient.id;
+    if (id == null) return;
+    final items =
+        await context.read<PrescriptionRepository>().historyForPatient(id);
+    if (!mounted) return;
+    setState(() => _medicines = items);
   }
 
   @override
@@ -55,7 +69,10 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => NewExaminationScreen(patient: p)),
-            ).then((_) => context.read<ExaminationRepository>().loadForPatient(p.id!)),
+            ).then((_) {
+              context.read<ExaminationRepository>().loadForPatient(p.id!);
+              _loadMedicines();
+            }),
             icon: Icon(Icons.add_circle_outline, color: Colors.white, size: 16),
             label: Text(AppConfig.newVisitLabel, style: TextStyle(fontFamily: 'Cairo', color: Colors.white, fontSize: 13)),
           ),
@@ -83,6 +100,8 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
                   _patientCard(p),
                   SizedBox(height: 12),
                   _medicalCard(p),
+                  SizedBox(height: 12),
+                  _medicinesCard(),
                 ],
               ),
             ),
@@ -170,6 +189,9 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
             ),
           _infoRow(Icons.cake_outlined, 'العمر', p.ageDisplay),
           _infoRow(Icons.person_outline, 'الجنس', p.gender),
+          if (!AppConfig.isOrthopedic)
+            _infoRow(Icons.location_city_outlined, 'العيادة',
+                AppConfig.clinicLabel(p.clinicBranch)),
           if (!AppConfig.isOrthopedic && p.occupation?.isNotEmpty == true)
             _infoRow(Icons.work_outline, 'المهنة', p.occupation!),
           if (p.phone?.isNotEmpty == true)
@@ -255,6 +277,92 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
     );
   }
 
+  Widget _medicinesCard() {
+    final grouped = <String, List<PatientMedicine>>{};
+    for (final item in _medicines) {
+      grouped.putIfAbsent(item.day, () => []).add(item);
+    }
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: [BoxShadow(color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.medication_outlined, color: AppColors.primary, size: 18),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'الأدوية التي أخذها',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 14, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (_medicines.isNotEmpty)
+                Text(
+                  '${_medicines.length}',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.primary, fontWeight: FontWeight.w700),
+                ),
+            ],
+          ),
+          SizedBox(height: 12),
+          if (_medicines.isEmpty)
+            Text(
+              'لا توجد أدوية مسجلة',
+              style: TextStyle(fontFamily: 'Cairo', fontSize: 13, color: AppColors.textSecondary),
+            )
+          else
+            ...grouped.entries.map((entry) {
+              return Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      entry.key,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: entry.value.map((drug) {
+                        final category = drug.category?.trim();
+                        final label = (category == null || category.isEmpty)
+                            ? drug.name
+                            : '${drug.name} · $category';
+                        return Container(
+                          padding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryVeryLight,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            label,
+                            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, fontWeight: FontWeight.w600),
+                          ),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+
   Widget _infoRow(IconData icon, String label, String value) {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 4),
@@ -293,6 +401,7 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
         ).then((_) {
           if (!mounted) return;
           context.read<ExaminationRepository>().loadForPatient(p.id!);
+          _loadMedicines();
         });
       },
       child: Container(
@@ -403,7 +512,10 @@ class _PatientDetailsScreenState extends State<PatientDetailsScreen> {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => NewExaminationScreen(patient: p)),
-            ).then((_) => context.read<ExaminationRepository>().loadForPatient(p.id!)),
+            ).then((_) {
+              context.read<ExaminationRepository>().loadForPatient(p.id!);
+              _loadMedicines();
+            }),
             icon: Icon(Icons.add),
             label: Text(AppConfig.isOrthopedic ? 'إضافة معاينة' : 'إجراء فحص جديد', style: TextStyle(fontFamily: 'Cairo')),
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.primary, foregroundColor: Colors.white),

@@ -69,6 +69,26 @@ class ExaminationModel {
   final String? retinaVesselsOd;
   final String? retinaVesselsOs;
   final String? notes;
+  final String? eyeMovements;
+  final String? eyeMovementsNote;
+  final String? eyelidsOd;
+  final String? eyelidsOs;
+  final String? conjunctivaOd;
+  final String? conjunctivaOs;
+  final String? anteriorChamberOd;
+  final String? anteriorChamberOs;
+  final String? lensOd;
+  final String? lensOs;
+  final String? vitreousOd;
+  final String? vitreousOs;
+  final String? retinaExamOd;
+  final String? retinaExamOs;
+  final String? opticNerveOd;
+  final String? opticNerveOs;
+  final String? cdTextOd;
+  final String? cdTextOs;
+  final String? iopFindingOd;
+  final String? iopFindingOs;
   final String? createdAt;
 
   // اسم المريض (للعرض فقط، غير مخزن في الجدول)
@@ -137,6 +157,26 @@ class ExaminationModel {
     this.retinaVesselsOd,
     this.retinaVesselsOs,
     this.notes,
+    this.eyeMovements,
+    this.eyeMovementsNote,
+    this.eyelidsOd,
+    this.eyelidsOs,
+    this.conjunctivaOd,
+    this.conjunctivaOs,
+    this.anteriorChamberOd,
+    this.anteriorChamberOs,
+    this.lensOd,
+    this.lensOs,
+    this.vitreousOd,
+    this.vitreousOs,
+    this.retinaExamOd,
+    this.retinaExamOs,
+    this.opticNerveOd,
+    this.opticNerveOs,
+    this.cdTextOd,
+    this.cdTextOs,
+    this.iopFindingOd,
+    this.iopFindingOs,
     this.createdAt,
     this.patientName,
   });
@@ -205,6 +245,26 @@ class ExaminationModel {
       'retina_vessels_od': retinaVesselsOd,
       'retina_vessels_os': retinaVesselsOs,
       'notes': notes,
+      'eye_movements': eyeMovements,
+      'eye_movements_note': eyeMovementsNote,
+      'eyelids_od': eyelidsOd,
+      'eyelids_os': eyelidsOs,
+      'conjunctiva_od': conjunctivaOd,
+      'conjunctiva_os': conjunctivaOs,
+      'anterior_chamber_od': anteriorChamberOd,
+      'anterior_chamber_os': anteriorChamberOs,
+      'lens_od': lensOd,
+      'lens_os': lensOs,
+      'vitreous_od': vitreousOd,
+      'vitreous_os': vitreousOs,
+      'retina_exam_od': retinaExamOd,
+      'retina_exam_os': retinaExamOs,
+      'optic_nerve_od': opticNerveOd,
+      'optic_nerve_os': opticNerveOs,
+      'cd_text_od': cdTextOd,
+      'cd_text_os': cdTextOs,
+      'iop_finding_od': iopFindingOd,
+      'iop_finding_os': iopFindingOs,
       'created_at': createdAt ?? DateTime.now().toIso8601String(),
     };
   }
@@ -273,6 +333,26 @@ class ExaminationModel {
       retinaVesselsOd: map['retina_vessels_od'] as String?,
       retinaVesselsOs: map['retina_vessels_os'] as String?,
       notes: map['notes'] as String?,
+      eyeMovements: map['eye_movements'] as String?,
+      eyeMovementsNote: map['eye_movements_note'] as String?,
+      eyelidsOd: map['eyelids_od'] as String?,
+      eyelidsOs: map['eyelids_os'] as String?,
+      conjunctivaOd: map['conjunctiva_od'] as String?,
+      conjunctivaOs: map['conjunctiva_os'] as String?,
+      anteriorChamberOd: map['anterior_chamber_od'] as String?,
+      anteriorChamberOs: map['anterior_chamber_os'] as String?,
+      lensOd: map['lens_od'] as String?,
+      lensOs: map['lens_os'] as String?,
+      vitreousOd: map['vitreous_od'] as String?,
+      vitreousOs: map['vitreous_os'] as String?,
+      retinaExamOd: map['retina_exam_od'] as String?,
+      retinaExamOs: map['retina_exam_os'] as String?,
+      opticNerveOd: map['optic_nerve_od'] as String?,
+      opticNerveOs: map['optic_nerve_os'] as String?,
+      cdTextOd: map['cd_text_od'] as String?,
+      cdTextOs: map['cd_text_os'] as String?,
+      iopFindingOd: map['iop_finding_od'] as String?,
+      iopFindingOs: map['iop_finding_os'] as String?,
       createdAt: map['created_at'] as String?,
       patientName: map['patient_name'] as String?,
     );
@@ -341,6 +421,26 @@ class ExaminationModel {
     String? retinaVesselsOd,
     String? retinaVesselsOs,
     String? notes,
+    String? eyeMovements,
+    String? eyeMovementsNote,
+    String? eyelidsOd,
+    String? eyelidsOs,
+    String? conjunctivaOd,
+    String? conjunctivaOs,
+    String? anteriorChamberOd,
+    String? anteriorChamberOs,
+    String? lensOd,
+    String? lensOs,
+    String? vitreousOd,
+    String? vitreousOs,
+    String? retinaExamOd,
+    String? retinaExamOs,
+    String? opticNerveOd,
+    String? opticNerveOs,
+    String? cdTextOd,
+    String? cdTextOs,
+    String? iopFindingOd,
+    String? iopFindingOs,
     String? createdAt,
     String? patientName,
   }) {
@@ -407,6 +507,26 @@ class ExaminationModel {
       retinaVesselsOd: retinaVesselsOd ?? this.retinaVesselsOd,
       retinaVesselsOs: retinaVesselsOs ?? this.retinaVesselsOs,
       notes: notes ?? this.notes,
+      eyeMovements: eyeMovements ?? this.eyeMovements,
+      eyeMovementsNote: eyeMovementsNote ?? this.eyeMovementsNote,
+      eyelidsOd: eyelidsOd ?? this.eyelidsOd,
+      eyelidsOs: eyelidsOs ?? this.eyelidsOs,
+      conjunctivaOd: conjunctivaOd ?? this.conjunctivaOd,
+      conjunctivaOs: conjunctivaOs ?? this.conjunctivaOs,
+      anteriorChamberOd: anteriorChamberOd ?? this.anteriorChamberOd,
+      anteriorChamberOs: anteriorChamberOs ?? this.anteriorChamberOs,
+      lensOd: lensOd ?? this.lensOd,
+      lensOs: lensOs ?? this.lensOs,
+      vitreousOd: vitreousOd ?? this.vitreousOd,
+      vitreousOs: vitreousOs ?? this.vitreousOs,
+      retinaExamOd: retinaExamOd ?? this.retinaExamOd,
+      retinaExamOs: retinaExamOs ?? this.retinaExamOs,
+      opticNerveOd: opticNerveOd ?? this.opticNerveOd,
+      opticNerveOs: opticNerveOs ?? this.opticNerveOs,
+      cdTextOd: cdTextOd ?? this.cdTextOd,
+      cdTextOs: cdTextOs ?? this.cdTextOs,
+      iopFindingOd: iopFindingOd ?? this.iopFindingOd,
+      iopFindingOs: iopFindingOs ?? this.iopFindingOs,
       createdAt: createdAt ?? this.createdAt,
       patientName: patientName ?? this.patientName,
     );
