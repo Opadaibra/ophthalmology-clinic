@@ -49,7 +49,13 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   final _labCtrl = TextEditingController();
   final _investigationsCtrl = TextEditingController();
   final _treatmentCtrl = TextEditingController();
+  final _menstrualCtrl = TextEditingController();
+  final _vaginalCtrl = TextEditingController();
+  final _cesareanCtrl = TextEditingController();
+  final _miscarriageCtrl = TextEditingController();
   DateTime _examDate = DateTime.now();
+  DateTime? _lmpDate;
+  DateTime? _eddDate;
 
   // State
   String? _diagnosisType;
@@ -65,7 +71,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     if (_isEdit) _loadExisting(widget.existingExam!);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final examId = widget.existingExam?.id;
-      if (_isEdit && examId != null && !AppConfig.isOrthopedic) {
+      if (_isEdit && examId != null) {
         final items = await context
             .read<PrescriptionRepository>()
             .getByExaminationId(examId);
@@ -74,10 +80,14 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       if (!mounted) return;
       final opts = context.read<OptionsRepository>();
       if (AppConfig.isOrthopedic) {
+        opts.loadOptions('chief_complaint');
         opts.loadOptions('visit_summary');
         opts.loadOptions('radiology_exam');
         opts.loadOptions('lab_exam');
-        opts.loadOptions('treatment');
+        opts.loadOptions(ExaminationConstants.medicineCategoriesKey);
+      } else if (AppConfig.isGynecology) {
+        opts.loadOptions('chief_complaint');
+        opts.loadOptions(ExaminationConstants.medicineCategoriesKey);
       } else {
         opts.loadOptions('chief_complaint');
         for (final row in specializedFindingRows) {
@@ -105,6 +115,15 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       if (parsed != null) _examDate = parsed;
     }
     _notesCtrl.text = e.notes ?? '';
+    _menstrualCtrl.text = e.menstrualPattern ?? '';
+    _vaginalCtrl.text = e.vaginalDeliveries?.toString() ?? '';
+    _cesareanCtrl.text = e.cesareanDeliveries?.toString() ?? '';
+    _miscarriageCtrl.text = e.miscarriages?.toString() ?? '';
+    _lmpDate = DateTime.tryParse(e.lmpDate ?? '');
+    _eddDate = DateTime.tryParse(e.eddDate ?? '');
+    if (_lmpDate != null && _eddDate == null) {
+      _eddDate = AppDateUtils.naegeleEdd(_lmpDate!);
+    }
     _diagnosisType = e.diagnosisType;
     _odData = EyeData(
       ucvaFar: e.odUcvaFar,
@@ -158,6 +177,10 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     _labCtrl.dispose();
     _investigationsCtrl.dispose();
     _treatmentCtrl.dispose();
+    _menstrualCtrl.dispose();
+    _vaginalCtrl.dispose();
+    _cesareanCtrl.dispose();
+    _miscarriageCtrl.dispose();
     super.dispose();
   }
 
@@ -295,10 +318,137 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       examId = await examRepo.addExamination(exam);
     }
 
-    opts.rememberText('visit_summary', _visitSummaryCtrl.text);
-    opts.rememberText('radiology_exam', _radiologyCtrl.text);
-    opts.rememberText('lab_exam', _labCtrl.text);
-    opts.rememberList('treatment', _treatmentCtrl.text);
+    if (examId != null) {
+      final prescRepo = context.read<PrescriptionRepository>();
+      final saved = await prescRepo.savePrescriptions(examId, _prescriptions);
+      if (!saved && _prescriptions.isNotEmpty) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تعذر حفظ الأدوية',
+                style: TextStyle(fontFamily: 'Cairo')),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+      for (final p in _prescriptions) {
+        if (p.drugName.trim().isNotEmpty) {
+          await opts.addDrug(p.drugName.trim(), category: p.category);
+        }
+      }
+    }
+
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (examId != null || _isEdit) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('تم حفظ المعاينة بنجاح',
+              style: TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: AppColors.success,
+        ),
+      );
+      Navigator.pop(context, true);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(examRepo.error ?? 'حدث خطأ أثناء الحفظ',
+              style: const TextStyle(fontFamily: 'Cairo')),
+          backgroundColor: AppColors.danger,
+        ),
+      );
+    }
+  }
+
+  int? _optionalCount(TextEditingController controller) {
+    final text = controller.text.trim();
+    if (text.isEmpty) return null;
+    return int.tryParse(text);
+  }
+
+  String? _isoDay(DateTime? date) =>
+      date?.toIso8601String().substring(0, 10);
+
+  void _setLmp(DateTime? date) {
+    setState(() {
+      _lmpDate = date;
+      _eddDate = date == null ? null : AppDateUtils.naegeleEdd(date);
+    });
+  }
+
+  Future<void> _pickLmp() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _lmpDate ?? DateTime.now(),
+      firstDate: DateTime(1980),
+      lastDate: DateTime.now().add(const Duration(days: 31)),
+      helpText: 'تاريخ آخر دورة',
+      cancelText: 'إلغاء',
+      confirmText: 'تأكيد',
+    );
+    if (picked != null) _setLmp(picked);
+  }
+
+  Future<void> _saveGynecology() async {
+    setState(() => _isLoading = true);
+    final examRepo = context.read<ExaminationRepository>();
+    final now = DateTime.now().toIso8601String();
+    final date = DateTime(_examDate.year, _examDate.month, _examDate.day);
+    final exam = ExaminationModel(
+      id: widget.existingExam?.id,
+      patientId: widget.patient.id!,
+      examinationDate: date.toIso8601String().substring(0, 10),
+      chiefComplaint: _nullIfEmpty(_complaintCtrl.text),
+      radiologyExam: _nullIfEmpty(_radiologyCtrl.text),
+      treatment: _nullIfEmpty(_treatmentCtrl.text),
+      notes: _nullIfEmpty(_notesCtrl.text),
+      vaginalDeliveries: _optionalCount(_vaginalCtrl),
+      cesareanDeliveries: _optionalCount(_cesareanCtrl),
+      miscarriages: _optionalCount(_miscarriageCtrl),
+      menstrualPattern: _nullIfEmpty(_menstrualCtrl.text),
+      lmpDate: _isoDay(_lmpDate),
+      eddDate: _isoDay(_eddDate),
+      createdAt: widget.existingExam?.createdAt ?? now,
+    );
+
+    int? examId;
+    if (_isEdit) {
+      await examRepo.updateExamination(exam);
+      examId = exam.id;
+    } else {
+      examId = await examRepo.addExamination(exam);
+    }
+
+    if (examId != null) {
+      final prescRepo = context.read<PrescriptionRepository>();
+      final opts = context.read<OptionsRepository>();
+      final saved = await prescRepo.savePrescriptions(examId, _prescriptions);
+      if (!saved && _prescriptions.isNotEmpty) {
+        if (!mounted) return;
+        setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تعذر حفظ الأدوية',
+                style: TextStyle(fontFamily: 'Cairo')),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+        return;
+      }
+      for (final p in _prescriptions) {
+        if (p.drugName.trim().isNotEmpty) {
+          await opts.addDrug(p.drugName.trim(), category: p.category);
+          if (p.category != null && p.category!.trim().isNotEmpty) {
+            await opts.addOption(
+              ExaminationConstants.medicineCategoriesKey,
+              p.category!.trim(),
+            );
+          }
+        }
+      }
+    }
 
     if (!mounted) return;
     setState(() => _isLoading = false);
@@ -323,6 +473,10 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
   }
 
   Future<void> _save() async {
+    if (AppConfig.isGynecology) {
+      await _saveGynecology();
+      return;
+    }
     if (AppConfig.isOrthopedic) {
       await _saveOrthopedic();
       return;
@@ -479,7 +633,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
-        toolbarHeight: 78,
+        toolbarHeight: 92,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
@@ -488,15 +642,23 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                 style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 14,
+                    height: 1.2,
                     fontWeight: FontWeight.w700)),
             Text(p.fullName,
                 style: const TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 13,
+                    height: 1.2,
                     fontWeight: FontWeight.w600)),
-            Text(p.ageDisplay,
+            Text(
+                p.resolvedAgeDisplay.isEmpty
+                    ? 'العمر غير محدد'
+                    : p.resolvedAgeDisplay,
                 style: const TextStyle(
-                    fontFamily: 'Cairo', fontSize: 11, color: Colors.white70)),
+                    fontFamily: 'Cairo',
+                    fontSize: 12,
+                    height: 1.2,
+                    color: Colors.white70)),
           ],
         ),
         actions: [
@@ -531,7 +693,11 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
           ),
         ],
       ),
-      body: AppConfig.isOrthopedic ? _buildOrthopedicExamBody() : _buildEyeExamBody(),
+      body: AppConfig.isGynecology
+          ? _buildGynecologyExamBody()
+          : AppConfig.isOrthopedic
+              ? _buildOrthopedicExamBody()
+              : _buildEyeExamBody(),
     );
   }
 
@@ -629,15 +795,6 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
       ),
     );
     return ok == true;
-  }
-
-  Future<void> _confirmClearSuggestions(
-      OptionsRepository opts, String category, String label) async {
-    final ok = await _confirmDelete(
-      'حذف الاقتراحات',
-      'هل تريد حذف كل اقتراحات "$label"؟',
-    );
-    if (ok) await opts.clearCategory(category);
   }
 
   Future<void> _confirmClearComplaints(OptionsRepository opts) async {
@@ -826,6 +983,306 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
     ]);
   }
 
+  void _digitsOnly(TextEditingController controller, String value) {
+    final digits = value.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits == value) {
+      setState(() {});
+      return;
+    }
+    controller.value = TextEditingValue(
+      text: digits,
+      selection: TextSelection.collapsed(offset: digits.length),
+    );
+    setState(() {});
+  }
+
+  Widget _countField(String label, TextEditingController controller) {
+    return CustomTextField(
+      label: label,
+      controller: controller,
+      keyboardType: TextInputType.number,
+      hint: 'العدد',
+      onChanged: (value) => _digitsOnly(controller, value),
+    );
+  }
+
+  Widget _buildGynecologyExamBody() {
+    final vaginal = _optionalCount(_vaginalCtrl) ?? 0;
+    final cesarean = _optionalCount(_cesareanCtrl) ?? 0;
+    final hasDelivery = _vaginalCtrl.text.trim().isNotEmpty ||
+        _cesareanCtrl.text.trim().isNotEmpty;
+    return SingleChildScrollView(
+      controller: _scrollCtrl,
+      padding: const EdgeInsets.all(16),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 820),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _card('المعاينة', Icons.event_note_outlined, [
+                InkWell(
+                  onTap: _pickExamDate,
+                  borderRadius: BorderRadius.circular(8),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.background,
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.calendar_today,
+                            size: 18, color: AppColors.textSecondary),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'اليوم والتاريخ',
+                              style: TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                            Text(
+                              AppDateUtils.formatArabicDate(_examDate),
+                              style: const TextStyle(
+                                fontFamily: 'Cairo',
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const Spacer(),
+                        Text(
+                          'تعديل',
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 12,
+                            color: AppColors.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'سبب الزيارة',
+                  controller: _complaintCtrl,
+                  prefixIcon: Icons.chat_bubble_outline,
+                  hint: 'اختياري',
+                  isMultiline: true,
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryVeryLight,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'عدد الولادات: ${hasDelivery ? vaginal + cesarean : '—'}',
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(child: _countField('قيصري', _cesareanCtrl)),
+                    const SizedBox(width: 12),
+                    Expanded(child: _countField('طبيعي', _vaginalCtrl)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                _countField('عدد الإسقاطات', _miscarriageCtrl),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'الإيكو',
+                  controller: _radiologyCtrl,
+                  prefixIcon: Icons.monitor_heart_outlined,
+                  hint: 'اختياري',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'الفحص النسائي',
+                  controller: _menstrualCtrl,
+                  prefixIcon: Icons.water_drop_outlined,
+                  hint: 'اختياري',
+                  isMultiline: true,
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _dateBox(
+                        'LMP',
+                        _lmpDate == null
+                            ? 'اختياري'
+                            : AppDateUtils.formatDate(_lmpDate),
+                        _pickLmp,
+                        onClear: _lmpDate == null ? null : () => _setLmp(null),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _dateBox(
+                        'EDD',
+                        _eddDate == null
+                            ? 'يُحسب من تاريخ آخر دورة'
+                            : AppDateUtils.formatDate(_eddDate),
+                        null,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'الخطة العلاجية',
+                  controller: _treatmentCtrl,
+                  prefixIcon: Icons.medical_services_outlined,
+                  hint: 'اختياري',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'الأدوية',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                PrescriptionWidget(
+                  prescriptions: _prescriptions,
+                  categories: const [],
+                  canAddCategory: true,
+                  onChanged: (list) => setState(() => _prescriptions = list),
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'ملاحظات',
+                  controller: _notesCtrl,
+                  prefixIcon: Icons.notes_outlined,
+                  hint: 'اختياري',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+              ]),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: CustomButton(
+                      text: AppConfig.saveVisitLabel,
+                      onPressed: _isLoading ? null : _save,
+                      isLoading: _isLoading,
+                      isFullWidth: true,
+                      icon: Icons.save,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: CustomButton(
+                      text: 'إلغاء',
+                      onPressed: () => Navigator.pop(context),
+                      type: ButtonType.secondary,
+                      isFullWidth: true,
+                      isOutlined: true,
+                      icon: Icons.close,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _dateBox(
+    String label,
+    String value,
+    VoidCallback? onTap, {
+    VoidCallback? onClear,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: AppColors.background,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (onClear != null)
+              IconButton(
+                onPressed: onClear,
+                icon: const Icon(Icons.close, size: 16),
+                tooltip: 'مسح',
+              )
+            else if (onTap != null)
+              Icon(Icons.edit_calendar_outlined,
+                  size: 18, color: AppColors.primary),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildOrthopedicExamBody() {
     return SingleChildScrollView(
       controller: _scrollCtrl,
@@ -891,84 +1348,68 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Consumer<OptionsRepository>(
-                  builder: (context, opts, child) {
-                    return Column(
-                      children: [
-                        CustomTextField(
-                          label: 'الشكوى الرئيسية',
-                          controller: _complaintCtrl,
-                          prefixIcon: Icons.chat_bubble_outline,
-                          hint: 'ما يشكو منه المريض...',
-                          isMultiline: true,
-                          maxLines: 2,
-                        ),
-                        const SizedBox(height: 16),
-                        SuggestionTextField(
-                          label: 'الفحص السريري',
-                          controller: _visitSummaryCtrl,
-                          suggestions: opts.getOptions('visit_summary'),
-                          prefixIcon: Icons.medical_information_outlined,
-                          hint: 'نتيجة الفحص السريري...',
-                          maxLines: 4,
-                          asList: false,
-                          onDelete: (value) =>
-                              opts.deleteOption('visit_summary', value),
-                          onDeleteAll: () => _confirmClearSuggestions(
-                              opts, 'visit_summary', 'الفحص السريري'),
-                        ),
-                        const SizedBox(height: 16),
-                        SuggestionTextField(
-                          label: 'الفحص الشعاعي',
-                          controller: _radiologyCtrl,
-                          suggestions: opts.getOptions('radiology_exam'),
-                          prefixIcon: Icons.image_search_outlined,
-                          hint: 'نتيجة الصور والأشعة...',
-                          maxLines: 3,
-                          asList: false,
-                          onDelete: (value) =>
-                              opts.deleteOption('radiology_exam', value),
-                          onDeleteAll: () => _confirmClearSuggestions(
-                              opts, 'radiology_exam', 'الفحص الشعاعي'),
-                        ),
-                        const SizedBox(height: 16),
-                        SuggestionTextField(
-                          label: 'الفحص المخبري',
-                          controller: _labCtrl,
-                          suggestions: opts.getOptions('lab_exam'),
-                          prefixIcon: Icons.science_outlined,
-                          hint: 'نتيجة التحاليل المخبرية...',
-                          maxLines: 3,
-                          asList: false,
-                          onDelete: (value) =>
-                              opts.deleteOption('lab_exam', value),
-                          onDeleteAll: () => _confirmClearSuggestions(
-                              opts, 'lab_exam', 'الفحص المخبري'),
-                        ),
-                        const SizedBox(height: 16),
-                        CustomTextField(
-                          label: 'استقصاءات متممة',
-                          controller: _investigationsCtrl,
-                          prefixIcon: Icons.biotech_outlined,
-                          hint: 'تحاليل أو صور أو فحوصات إضافية...',
-                          isMultiline: true,
-                          maxLines: 3,
-                        ),
-                        const SizedBox(height: 16),
-                        SuggestionTextField(
-                          label: 'العلاج',
-                          controller: _treatmentCtrl,
-                          suggestions: opts.getOptions('treatment'),
-                          prefixIcon: Icons.medication_outlined,
-                          hint: 'الخطة العلاجية...',
-                          maxLines: 3,
-                          onDelete: (value) => opts.deleteOption('treatment', value),
-                          onDeleteAll: () => _confirmClearSuggestions(
-                              opts, 'treatment', 'العلاج'),
-                        ),
-                      ],
-                    );
-                  },
+                CustomTextField(
+                  label: 'الشكوى الرئيسية',
+                  controller: _complaintCtrl,
+                  prefixIcon: Icons.chat_bubble_outline,
+                  hint: 'ما يشكو منه المريض...',
+                  isMultiline: true,
+                  maxLines: 2,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'الفحص السريري',
+                  controller: _visitSummaryCtrl,
+                  prefixIcon: Icons.medical_information_outlined,
+                  hint: 'نتيجة الفحص السريري...',
+                  isMultiline: true,
+                  maxLines: 4,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'الفحص الشعاعي',
+                  controller: _radiologyCtrl,
+                  prefixIcon: Icons.image_search_outlined,
+                  hint: 'نتيجة الصور والأشعة...',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'الفحص المخبري',
+                  controller: _labCtrl,
+                  prefixIcon: Icons.science_outlined,
+                  hint: 'نتيجة التحاليل المخبرية...',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                CustomTextField(
+                  label: 'استقصاءات متممة',
+                  controller: _investigationsCtrl,
+                  prefixIcon: Icons.biotech_outlined,
+                  hint: 'تحاليل أو صور أو فحوصات إضافية...',
+                  isMultiline: true,
+                  maxLines: 3,
+                ),
+                const SizedBox(height: 16),
+                const Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'الأدوية',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
+                PrescriptionWidget(
+                  prescriptions: _prescriptions,
+                  categories: ExaminationConstants.orthoMedicineCategories,
+                  canAddCategory: true,
+                  onChanged: (list) => setState(() => _prescriptions = list),
                 ),
                 const SizedBox(height: 16),
                 CustomTextField(
@@ -1029,7 +1470,7 @@ class _NewExaminationScreenState extends State<NewExaminationScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border(
           top: BorderSide(
-            color: AppConfig.isOrthopedic ? Colors.transparent : AppColors.gold,
+            color: AppConfig.isEye ? AppColors.gold : Colors.transparent,
             width: 3,
           ),
         ),

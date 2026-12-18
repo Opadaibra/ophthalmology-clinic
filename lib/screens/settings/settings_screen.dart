@@ -70,7 +70,15 @@ class _SettingsScreenState extends State<SettingsScreen>
       _phoneCtrl.text = d.phone ?? '';
       _emailCtrl.text = d.email ?? '';
       _addressCtrl.text = d.address ?? '';
-      _clinicNameCtrl.text = d.clinicName ?? '';
+      final storedClinic = d.clinicName ?? '';
+      final eyeClinicName = storedClinic.contains('عيون') ||
+          storedClinic.contains('العينية');
+      final replaceClinic = storedClinic.isEmpty ||
+          eyeClinicName ||
+          (AppConfig.isGynecology && storedClinic.contains('عظام'));
+      _clinicNameCtrl.text = !AppConfig.isEye && replaceClinic
+          ? AppConfig.clinicName
+          : storedClinic;
       _clinicPhoneCtrl.text = d.clinicPhone ?? '';
       _clinicAddressCtrl.text = d.clinicAddress ?? '';
       _bioCtrl.text = d.bio ?? '';
@@ -277,9 +285,11 @@ class _SettingsScreenState extends State<SettingsScreen>
           label: 'اسم العيادة',
           controller: _clinicNameCtrl,
           prefixIcon: Icons.business_outlined,
-          hint: AppConfig.isOrthopedic
-              ? 'مثال: عيادة العظام'
-              : 'مثال: عيادة النور للعيون',
+          hint: AppConfig.isGynecology
+              ? 'مثال: عيادة النساء والتوليد'
+              : AppConfig.isOrthopedic
+                  ? 'مثال: عيادة العظام'
+                  : 'مثال: عيادة النور للعيون',
         ),
         SizedBox(height: 12),
         CustomTextField(
@@ -324,7 +334,14 @@ class _SettingsScreenState extends State<SettingsScreen>
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            if (!AppConfig.isOrthopedic)
+            if (AppConfig.isGynecology)
+              _section('الهوية البصرية', Icons.palette_outlined, [
+                const Text(
+                  'ألوان العيادة ثابتة من شعار الأم والطفل: وردي وكريمي.',
+                  style: TextStyle(fontFamily: 'Cairo', fontSize: 13, height: 1.6),
+                ),
+              ])
+            else if (AppConfig.isEye)
               _section('الهوية البصرية', Icons.palette_outlined, [
                 const Text(
                   'ألوان العيادة ثابتة حسب هوية الدكتور معاذ إبراهيم: تركواز وذهبي.',
@@ -384,7 +401,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             ),
             SizedBox(height: 16),
             Text(
-              AppConfig.appTitle,
+              AppConfig.isEye ? AppConfig.appTitle : AppConfig.clinicName,
               style: TextStyle(fontFamily: 'Cairo', fontSize: 24, fontWeight: FontWeight.bold, color: AppColors.primary),
             ),
             SizedBox(height: 8),
@@ -396,7 +413,15 @@ class _SettingsScreenState extends State<SettingsScreen>
             _aboutCard('قاعدة البيانات', 'SQLite محلية - بدون انترنت', Icons.storage_outlined),
             _aboutCard('نظام التشغيل', 'Windows Desktop', Icons.computer_outlined),
             _aboutCard('إطار العمل', 'Flutter + Dart', Icons.code_outlined),
-            _aboutCard('الهدف', 'تسريع عمل طبيب العيون وتوثيق الفحوصات', Icons.medical_services_outlined),
+            _aboutCard(
+              'الهدف',
+              AppConfig.isGynecology
+                  ? 'توثيق معاينات عيادة النساء والتوليد'
+                  : AppConfig.isOrthopedic
+                      ? 'توثيق معاينات عيادة طب العظام'
+                      : 'تسريع عمل طبيب العيون وتوثيق الفحوصات',
+              Icons.medical_services_outlined,
+            ),
             SizedBox(height: 24),
             Text(
               'جميع البيانات محفوظة محلياً على الجهاز\nلا يتم إرسال أي بيانات إلى الإنترنت',

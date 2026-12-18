@@ -6,6 +6,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/app_logger.dart';
 import '../../data/database/database_helper.dart';
 
 class BackupService {
@@ -116,7 +117,8 @@ class BackupService {
       });
       
       return true;
-    } catch (e) {
+    } catch (e, st) {
+      await AppLogger.log('backup', 'import failed: $e\n$st');
       debugPrint('Import Error: $e');
       throw Exception('فشل في استيراد البيانات: تأكد من صحة الملف');
     }

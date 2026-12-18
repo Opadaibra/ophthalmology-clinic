@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:ophthalmology_clinic/core/constants/app_config.dart';
 import '../core/constants/app_colors.dart';
-import 'home_screen.dart';
+import '../core/services/app_logger.dart';
+import '../core/services/session_service.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -26,6 +28,7 @@ class _LoginScreenState extends State<LoginScreen>
       vsync: this,
       duration: const Duration(milliseconds: 700),
     )..forward();
+    AppLogger.log('nav', 'login_screen_opened');
   }
 
   @override
@@ -47,21 +50,28 @@ class _LoginScreenState extends State<LoginScreen>
 
     if (_usernameCtrl.text == AppConfig.username &&
         _passwordCtrl.text == AppConfig.password) {
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => HomeScreen()),
-      );
+      try {
+        await context.read<SessionService>().login();
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _isLoading = false;
+          _errorMessage = 'تعذر حفظ الجلسة';
+        });
+        AppLogger.log('session', 'login failed: $e');
+      }
     } else {
       setState(() {
         _isLoading = false;
         _errorMessage = 'اسم المستخدم أو كلمة المرور غير صحيحة';
       });
+      AppLogger.log('session', 'login rejected');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (AppConfig.isOrthopedic) return _orthoLogin();
+    if (AppConfig.isOrthopedic || AppConfig.isGynecology) return _orthoLogin();
     return Scaffold(
       backgroundColor: const Color(0xFFF3F0E8),
       body: SafeArea(
@@ -356,9 +366,9 @@ class _LoginScreenState extends State<LoginScreen>
                   borderRadius: BorderRadius.circular(16),
                   child: Image.asset(
                     AppConfig.logoAsset,
-                    width: 72,
-                    height: 72,
-                    fit: BoxFit.cover,
+                    width: AppConfig.isGynecology ? 96 : 72,
+                    height: AppConfig.isGynecology ? 96 : 72,
+                    fit: AppConfig.isGynecology ? BoxFit.contain : BoxFit.cover,
                   ),
                 ),
                 const SizedBox(height: 16),
@@ -371,6 +381,19 @@ class _LoginScreenState extends State<LoginScreen>
                     color: AppColors.primary,
                   ),
                 ),
+                if (AppConfig.isGynecology) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    AppConfig.doctorName,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 8),
                 const Text(
                   'تسجيل الدخول',

@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_colors.dart';
 import '../constants/app_config.dart';
-import 'app_theme.dart';
 
 class ThemeProvider extends ChangeNotifier {
-  Color _primaryColor = AppConfig.isOrthopedic
-      ? const Color(0xFF0D47A1)
-      : const Color(0xFF0C3A36);
+  Color _primaryColor = AppConfig.isGynecology
+      ? const Color(0xFFC45C78)
+      : AppConfig.isOrthopedic
+          ? const Color(0xFF1A5276)
+          : const Color(0xFF0C3A36);
   
   Color get primaryColor => _primaryColor;
 
@@ -16,6 +17,12 @@ class ThemeProvider extends ChangeNotifier {
   }
 
   Future<void> _loadTheme() async {
+    if (AppConfig.isGynecology) {
+      AppColors.applyGynecologyPalette();
+      _primaryColor = AppColors.primary;
+      notifyListeners();
+      return;
+    }
     if (!AppConfig.isOrthopedic) {
       AppColors.applyEyePalette();
       _primaryColor = AppColors.primary;
@@ -24,13 +31,18 @@ class ThemeProvider extends ChangeNotifier {
       notifyListeners();
       return;
     }
+    AppColors.applyOrthopedicPalette();
+    _primaryColor = AppColors.primary;
     final prefs = await SharedPreferences.getInstance();
     final colorValue = prefs.getInt('primary_color');
-    if (colorValue != null) {
+    const eyeBrand = {0xFF0C3A36, 0xFF072421, 0xFF1A5C56};
+    if (colorValue != null && eyeBrand.contains(colorValue)) {
+      await prefs.remove('primary_color');
+    } else if (colorValue != null) {
       _primaryColor = Color(colorValue);
       AppColors.primary = _primaryColor;
-      notifyListeners();
     }
+    notifyListeners();
   }
 
   Future<void> updatePrimaryColor(Color newColor) async {

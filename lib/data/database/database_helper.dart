@@ -2,19 +2,79 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../core/constants/app_config.dart';
+import '../../core/services/app_logger.dart';
 
 class DatabaseHelper {
   static String get _dbName => AppConfig.dbFileName;
-  static const int _dbVersion = 12;
+  static const int _dbVersion = 13;
 
   DatabaseHelper._privateConstructor();
   static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
 
   static Database? _database;
+  static Future<Database>? _opening;
 
   Future<Database> get database async {
-    _database ??= await _initDatabase();
-    return _database!;
+    final current = _database;
+    if (current != null && current.isOpen) return current;
+    return _opening ??= _openFresh();
+  }
+
+  Future<Database> _openFresh() async {
+    try {
+      if (_database != null) {
+        await AppLogger.log('db', 'connection closed, reopening');
+        _database = null;
+      }
+      final db = await _initDatabase();
+      _database = db;
+      await AppLogger.log('db', 'opened ${AppConfig.dbFileName}');
+      return db;
+    } catch (e, st) {
+      _database = null;
+      await AppLogger.log('db', 'open failed: $e\n$st');
+      rethrow;
+    } finally {
+      _opening = null;
+    }
+  }
+
+  bool _isClosedError(Object error) {
+    final text = error.toString().toLowerCase();
+    return text.contains('database_closed') ||
+        text.contains('database is closed');
+  }
+
+  Future<void> _dropClosed() async {
+    final db = _database;
+    _database = null;
+    if (db == null) return;
+    try {
+      if (db.isOpen) await db.close();
+    } catch (e) {
+      await AppLogger.log('db', 'close after failure: $e');
+    }
+  }
+
+  Future<T> _run<T>(String op, Future<T> Function(Database db) action) async {
+    try {
+      final db = await database;
+      return await action(db);
+    } catch (e, st) {
+      if (!_isClosedError(e)) {
+        await AppLogger.log('db', '$op failed: $e\n$st');
+        rethrow;
+      }
+      await AppLogger.log('db', '$op database_closed, reopening once: $e');
+      await _dropClosed();
+      try {
+        final db = await database;
+        return await action(db);
+      } catch (e2, st2) {
+        await AppLogger.log('db', '$op failed after reopen: $e2\n$st2');
+        rethrow;
+      }
+    }
   }
 
   Future<Database> _initDatabase() async {
@@ -26,6 +86,7 @@ class DatabaseHelper {
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
       onConfigure: _onConfigure,
+      onOpen: _ensureMedicineColumns,
     );
   }
 
@@ -33,10 +94,19 @@ class DatabaseHelper {
     await db.execute('PRAGMA foreign_keys = ON');
   }
 
+  Future<void> _ensureMedicineColumns(Database db) async {
+    try {
+      await db.execute('ALTER TABLE drugs ADD COLUMN category TEXT');
+    } catch (_) {}
+    try {
+      await db.execute('ALTER TABLE prescriptions ADD COLUMN category TEXT');
+    } catch (_) {}
+  }
+
   Future<void> _onCreate(Database db, int version) async {
     await _createTables(db);
     await _insertDefaultDoctor(db);
-    if (!AppConfig.isOrthopedic) {
+    if (AppConfig.isEye) {
       await _insertDefaultDrugs(db);
       await _seedFindingOptions(db);
     }
@@ -316,8 +386,26 @@ class DatabaseHelper {
         await db.execute('ALTER TABLE prescriptions ADD COLUMN category TEXT');
       } catch (_) {}
       await _categorizeDefaultDrugs(db);
-      if (!AppConfig.isOrthopedic) {
+      if (AppConfig.isEye) {
         await _seedFindingOptions(db);
+      }
+    }
+    if (oldVersion < 13) {
+      try {
+        await db.execute('ALTER TABLE patients ADD COLUMN marital_status TEXT');
+      } catch (_) {}
+      const examColumns = <String>[
+        'vaginal_deliveries INTEGER',
+        'cesarean_deliveries INTEGER',
+        'miscarriages INTEGER',
+        'menstrual_pattern TEXT',
+        'lmp_date TEXT',
+        'edd_date TEXT',
+      ];
+      for (final column in examColumns) {
+        try {
+          await db.execute('ALTER TABLE examinations ADD COLUMN $column');
+        } catch (_) {}
       }
     }
   }
@@ -342,6 +430,7 @@ class DatabaseHelper {
         surgical_history TEXT,
         family_history TEXT,
         notes TEXT,
+        marital_status TEXT,
         clinic_branch TEXT DEFAULT 'دمشق',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL,
@@ -415,6 +504,12 @@ class DatabaseHelper {
         retina_vessels_od TEXT,
         retina_vessels_os TEXT,
         notes TEXT,
+        vaginal_deliveries INTEGER,
+        cesarean_deliveries INTEGER,
+        miscarriages INTEGER,
+        menstrual_pattern TEXT,
+        lmp_date TEXT,
+        edd_date TEXT,
         eye_movements TEXT,
         eye_movements_note TEXT,
         eyelids_od TEXT,
@@ -606,19 +701,25 @@ class DatabaseHelper {
 
   // ======== عمليات عامة ========
 
-  Future<int> insert(String table, Map<String, dynamic> data) async {
-    final db = await database;
-    return await db.insert(table, data, conflictAlgorithm: ConflictAlgorithm.replace);
+  Future<int> insert(String table, Map<String, dynamic> data) {
+    return _run(
+      'insert $table',
+      (db) => db.insert(table, data, conflictAlgorithm: ConflictAlgorithm.replace),
+    );
   }
 
-  Future<int> update(String table, Map<String, dynamic> data, String where, List<dynamic> whereArgs) async {
-    final db = await database;
-    return await db.update(table, data, where: where, whereArgs: whereArgs);
+  Future<int> update(String table, Map<String, dynamic> data, String where, List<dynamic> whereArgs) {
+    return _run(
+      'update $table',
+      (db) => db.update(table, data, where: where, whereArgs: whereArgs),
+    );
   }
 
-  Future<int> delete(String table, String where, List<dynamic> whereArgs) async {
-    final db = await database;
-    return await db.delete(table, where: where, whereArgs: whereArgs);
+  Future<int> delete(String table, String where, List<dynamic> whereArgs) {
+    return _run(
+      'delete $table',
+      (db) => db.delete(table, where: where, whereArgs: whereArgs),
+    );
   }
 
   Future<List<Map<String, dynamic>>> query(
@@ -629,41 +730,51 @@ class DatabaseHelper {
     int? limit,
     int? offset,
     List<String>? columns,
-  }) async {
-    final db = await database;
-    return await db.query(
-      table,
-      columns: columns,
-      where: where,
-      whereArgs: whereArgs,
-      orderBy: orderBy,
-      limit: limit,
-      offset: offset,
+  }) {
+    return _run(
+      'query $table',
+      (db) => db.query(
+        table,
+        columns: columns,
+        where: where,
+        whereArgs: whereArgs,
+        orderBy: orderBy,
+        limit: limit,
+        offset: offset,
+      ),
     );
   }
 
-  Future<List<Map<String, dynamic>>> rawQuery(String sql, [List<dynamic>? args]) async {
-    final db = await database;
-    return await db.rawQuery(sql, args);
+  Future<List<Map<String, dynamic>>> rawQuery(String sql, [List<dynamic>? args]) {
+    return _run('rawQuery', (db) => db.rawQuery(sql, args));
   }
 
-  Future<int> rawUpdate(String sql, [List<dynamic>? args]) async {
-    final db = await database;
-    return await db.rawUpdate(sql, args);
+  Future<int> rawUpdate(String sql, [List<dynamic>? args]) {
+    return _run('rawUpdate', (db) => db.rawUpdate(sql, args));
   }
 
-  Future<int> count(String table, {String? where, List<dynamic>? whereArgs}) async {
-    final db = await database;
-    final result = await db.rawQuery(
-      'SELECT COUNT(*) as count FROM $table${where != null ? ' WHERE $where' : ''}',
-      whereArgs,
-    );
-    return result.first['count'] as int? ?? 0;
+  Future<int> count(String table, {String? where, List<dynamic>? whereArgs}) {
+    return _run('count $table', (db) async {
+      final result = await db.rawQuery(
+        'SELECT COUNT(*) as count FROM $table${where != null ? ' WHERE $where' : ''}',
+        whereArgs,
+      );
+      return result.first['count'] as int? ?? 0;
+    });
   }
 
   Future<void> close() async {
-    final db = await database;
-    await db.close();
-    _database = null;
+    try {
+      final db = _database;
+      if (db != null && db.isOpen) {
+        await db.close();
+        await AppLogger.log('db', 'closed');
+      }
+    } catch (e, st) {
+      await AppLogger.log('db', 'close failed: $e\n$st');
+      rethrow;
+    } finally {
+      _database = null;
+    }
   }
 }

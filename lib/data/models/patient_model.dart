@@ -1,3 +1,5 @@
+import '../../core/utils/date_utils.dart';
+
 class PatientModel {
   final int? id;
   final String fullName;
@@ -16,6 +18,7 @@ class PatientModel {
   final String? surgicalHistory;
   final String? familyHistory;
   final String? notes;
+  final String? maritalStatus;
   final String? clinicBranch;
   final String? createdAt;
   final String? updatedAt;
@@ -39,6 +42,7 @@ class PatientModel {
     this.surgicalHistory,
     this.familyHistory,
     this.notes,
+    this.maritalStatus,
     this.clinicBranch,
     this.createdAt,
     this.updatedAt,
@@ -64,6 +68,7 @@ class PatientModel {
       'surgical_history': surgicalHistory,
       'family_history': familyHistory,
       'notes': notes,
+      'marital_status': maritalStatus,
       'clinic_branch': clinicBranch ?? 'دمشق',
       'created_at': createdAt ?? DateTime.now().toIso8601String(),
       'updated_at': updatedAt ?? DateTime.now().toIso8601String(),
@@ -90,6 +95,7 @@ class PatientModel {
       surgicalHistory: map['surgical_history'] as String?,
       familyHistory: map['family_history'] as String?,
       notes: map['notes'] as String?,
+      maritalStatus: map['marital_status'] as String?,
       clinicBranch: map['clinic_branch'] as String? ?? 'دمشق',
       createdAt: map['created_at'] as String?,
       updatedAt: map['updated_at'] as String?,
@@ -115,6 +121,7 @@ class PatientModel {
     String? surgicalHistory,
     String? familyHistory,
     String? notes,
+    String? maritalStatus,
     String? clinicBranch,
     String? createdAt,
     String? updatedAt,
@@ -138,6 +145,7 @@ class PatientModel {
       surgicalHistory: surgicalHistory ?? this.surgicalHistory,
       familyHistory: familyHistory ?? this.familyHistory,
       notes: notes ?? this.notes,
+      maritalStatus: maritalStatus ?? this.maritalStatus,
       clinicBranch: clinicBranch ?? this.clinicBranch,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? DateTime.now().toIso8601String(),
@@ -149,6 +157,22 @@ class PatientModel {
     if (ageYears == 0) return '$ageMonths شهر';
     if (ageYears < 2) return '$ageYears سنة و$ageMonths شهر';
     return '$ageYears سنة';
+  }
+
+  /// العمر المحفوظ، أو المحسوب من تاريخ الميلاد إن لم يُحفظ العمر.
+  String get resolvedAgeDisplay {
+    var years = ageYears;
+    var months = ageMonths;
+    if (years == 0 && months == 0) {
+      final birth = AppDateUtils.parseIso(birthDate);
+      if (birth != null) {
+        final age = AppDateUtils.calculateAge(birth);
+        years = age['years'] ?? 0;
+        months = age['months'] ?? 0;
+      }
+    }
+    if (years == 0 && months == 0) return '';
+    return AppDateUtils.formatAge(years, months);
   }
 
   @override

@@ -118,4 +118,10 @@ class AppDateUtils {
 
   /// هل التاريخ اليوم؟
   static bool isToday(DateTime? date) => isSameDay(date, DateTime.now());
+
+  /// قاعدة نيجيلي: آخر دورة − 3 أشهر + 7 أيام + سنة.
+  static DateTime naegeleEdd(DateTime lmp) {
+    final shifted = DateTime(lmp.year + 1, lmp.month - 3, lmp.day);
+    return shifted.add(const Duration(days: 7));
+  }
 }

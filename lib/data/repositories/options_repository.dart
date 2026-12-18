@@ -146,6 +146,14 @@ class OptionsRepository extends ChangeNotifier {
     await _db.delete('drugs', 'name = ?', [trimmed]);
     await loadDrugs();
   }
+
+  Future<void> deleteDrugsInCategory(String category) async {
+    final names = drugsIn(category).map((d) => d.name).toList();
+    for (final name in names) {
+      await _db.delete('drugs', 'name = ?', [name]);
+    }
+    if (names.isNotEmpty) await loadDrugs();
+  }
 }
 
 class DrugOption {

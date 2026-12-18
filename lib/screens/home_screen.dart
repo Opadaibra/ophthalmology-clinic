@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../core/constants/app_colors.dart';
 import '../core/constants/app_config.dart';
+import '../core/navigation/app_navigator.dart';
+import '../core/services/app_logger.dart';
+import '../core/services/session_service.dart';
 import '../core/utils/date_utils.dart';
 import '../data/models/examination_model.dart';
 import '../data/models/patient_model.dart';
-import '../data/models/doctor_model.dart';
 import '../data/repositories/doctor_repository.dart';
 import '../data/repositories/examination_repository.dart';
 import '../data/repositories/patient_repository.dart';
@@ -33,7 +35,41 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    AppLogger.log('nav', 'home_screen_opened');
     WidgetsBinding.instance.addPostFrameCallback((_) => _init());
+  }
+
+  Future<void> _confirmLogout() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text(
+          'تسجيل الخروج',
+          style: TextStyle(fontFamily: 'Cairo'),
+        ),
+        content: const Text(
+          'هل تريد تسجيل الخروج؟ لن تُفتح العيادة إلا بعد تسجيل الدخول من جديد.',
+          style: TextStyle(fontFamily: 'Cairo'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text(
+              'تسجيل الخروج',
+              style: TextStyle(fontFamily: 'Cairo'),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final session = context.read<SessionService>();
+    await session.logout();
+    AppNavigator.popToRoot();
   }
 
   Future<void> _init() async {
@@ -81,9 +117,9 @@ class _HomeScreenState extends State<HomeScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                AppConfig.isOrthopedic
-                    ? 'اختر مريضاً لبدء المعاينة'
-                    : 'اختر مريضاً لبدء الفحص',
+                AppConfig.isEye
+                    ? 'اختر مريضاً لبدء الفحص'
+                    : 'اختر مريضاً لبدء المعاينة',
                 style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 16,
@@ -201,26 +237,30 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          if (AppConfig.isOrthopedic)
+          if (AppConfig.isEye)
+            const BrandLogo(size: 32)
+          else
             ClipRRect(
               borderRadius: BorderRadius.circular(6),
               child: Image.asset(
                 AppConfig.logoAsset,
                 width: 28,
                 height: 28,
-                fit: BoxFit.cover,
+                fit: AppConfig.isGynecology ? BoxFit.contain : BoxFit.cover,
               ),
-            )
-          else
-            const BrandLogo(size: 32),
+            ),
           SizedBox(width: 10),
           Text(
-            AppConfig.isOrthopedic ? AppConfig.clinicName : 'د. معاذ إبراهيم',
+            AppConfig.isEye
+                ? 'د. معاذ إبراهيم'
+                : AppConfig.isGynecology
+                    ? AppConfig.doctorName
+                    : AppConfig.clinicName,
             style: TextStyle(
               fontFamily: 'Cairo',
               fontSize: 16,
               fontWeight: FontWeight.w700,
-              color: AppConfig.isOrthopedic ? Colors.white : AppColors.goldLight,
+              color: AppConfig.isEye ? AppColors.goldLight : Colors.white,
             ),
           ),
           Spacer(),
@@ -240,6 +280,11 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: Icon(Icons.refresh, color: Colors.white70, size: 20),
             tooltip: 'تحديث',
           ),
+          IconButton(
+            onPressed: _confirmLogout,
+            icon: const Icon(Icons.logout, color: Colors.white70, size: 20),
+            tooltip: 'تسجيل الخروج',
+          ),
         ],
       ),
     );
@@ -251,7 +296,7 @@ class _HomeScreenState extends State<HomeScreen> {
       color: AppColors.sidebarBackground,
       child: Column(
         children: [
-          if (!AppConfig.isOrthopedic) ...[
+          if (AppConfig.isEye) ...[
             const SizedBox(height: 18),
             const BrandLogo(size: 64),
             const SizedBox(height: 6),
@@ -262,6 +307,32 @@ class _HomeScreenState extends State<HomeScreen> {
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
                 color: AppColors.goldLight,
+              ),
+            ),
+            const SizedBox(height: 12),
+          ] else if (AppConfig.isGynecology) ...[
+            const SizedBox(height: 18),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.asset(
+                AppConfig.logoAsset,
+                width: 72,
+                height: 72,
+                fit: BoxFit.contain,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                AppConfig.doctorName,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Colors.white,
+                ),
               ),
             ),
             const SizedBox(height: 12),
@@ -345,7 +416,7 @@ class _HomeScreenState extends State<HomeScreen> {
           border: isActive
               ? Border(
                   right: BorderSide(
-                    color: AppConfig.isOrthopedic ? Colors.white : AppColors.gold,
+                    color: AppConfig.isEye ? AppColors.gold : Colors.white,
                     width: 3,
                   ),
                 )
@@ -440,7 +511,7 @@ class _HomeScreenState extends State<HomeScreen> {
         Row(
           children: [
             Expanded(
-                child: _statCard(AppConfig.isOrthopedic ? 'المعاينات' : 'الفحوصات', '$examCount',
+                child: _statCard(AppConfig.isEye ? 'الفحوصات' : 'المعاينات', '$examCount',
                     Icons.medical_services_outlined, AppColors.primary)),
             SizedBox(width: 12),
             Expanded(
@@ -530,7 +601,7 @@ class _HomeScreenState extends State<HomeScreen> {
               Icon(Icons.history, color: AppColors.primary, size: 20),
               SizedBox(width: 8),
               Text(
-                AppConfig.isOrthopedic ? 'آخر المعاينات' : 'آخر الفحوصات',
+                AppConfig.isEye ? 'آخر الفحوصات' : 'آخر المعاينات',
                 style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 14,
@@ -562,7 +633,7 @@ class _HomeScreenState extends State<HomeScreen> {
               padding: EdgeInsets.all(20),
               child: Center(
                 child: Text(
-                  AppConfig.isOrthopedic ? 'لا توجد معاينات حتى الآن' : 'لا توجد فحوصات حتى الآن',
+                  AppConfig.isEye ? 'لا توجد فحوصات حتى الآن' : 'لا توجد معاينات حتى الآن',
                   style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 13,
@@ -587,10 +658,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     break;
                   }
                 }
-                final ageText = AppConfig.isOrthopedic &&
-                        matched != null &&
-                        (matched.ageYears > 0 || matched.ageMonths > 0)
-                    ? matched.ageDisplay
+                final resolvedAge = matched?.resolvedAgeDisplay ?? '';
+                final ageText = !AppConfig.isEye && resolvedAge.isNotEmpty
+                    ? resolvedAge
                     : null;
                 return ListTile(
                   dense: true,
@@ -620,7 +690,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     e.chiefComplaint ??
                         e.visitSummary ??
                         e.diagnosisCode ??
-                        (AppConfig.isOrthopedic ? 'معاينة' : 'فحص عيون'),
+                        (AppConfig.isEye ? 'فحص عيون' : 'معاينة'),
                     style: TextStyle(
                         fontFamily: 'Cairo',
                         fontSize: 11,

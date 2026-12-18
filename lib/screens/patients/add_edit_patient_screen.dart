@@ -9,7 +9,6 @@ import '../../data/repositories/patient_repository.dart';
 import '../../widgets/custom_button.dart';
 import '../../widgets/custom_text_field.dart';
 import '../../widgets/custom_tags_input.dart';
-import '../../widgets/suggestion_text_field.dart';
 import '../../data/repositories/options_repository.dart';
 import '../examinations/new_examination_screen.dart';
 
@@ -49,6 +48,7 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
   List<String> _familyTags = [];
 
   String _gender = 'ذكر';
+  String? _maritalStatus;
   String _clinicBranch = AppConfig.clinicDamascus;
   DateTime? _birthDate;
   int _ageYears = 0;
@@ -85,12 +85,21 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
     _allergyTags = p?.drugAllergies?.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList() ?? [];
     _surgicalTags = p?.surgicalHistory?.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList() ?? [];
     _familyTags = p?.familyHistory?.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList() ?? [];
-    _gender = p?.gender ?? 'ذكر';
+    _gender = p?.gender ?? (AppConfig.isGynecology ? 'أنثى' : 'ذكر');
+    _maritalStatus = p?.maritalStatus;
     _clinicBranch = p?.clinicBranch ?? AppConfig.clinicDamascus;
     _ageYears = p?.ageYears ?? 0;
     _ageMonths = p?.ageMonths ?? 0;
     if (p?.birthDate != null) {
       _birthDate = AppDateUtils.parseIso(p!.birthDate);
+      if (!AppConfig.isEye && _ageYears == 0 && _ageMonths == 0) {
+        final age = AppDateUtils.calculateAge(_birthDate!);
+        _ageYears = age['years'] ?? 0;
+        _ageMonths = age['months'] ?? 0;
+        if (_ageYears > 0 || _ageMonths > 0) {
+          _ageYearsCtrl.text = '$_ageYears';
+        }
+      }
     }
     
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -98,7 +107,7 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
       if (AppConfig.isOrthopedic) {
         opts.loadOptions('medical_history');
         opts.loadOptions('surgical_history');
-      } else {
+      } else if (AppConfig.isEye) {
         opts.loadOptions('chronic');
         opts.loadOptions('allergy');
         opts.loadOptions('surgical');
@@ -132,27 +141,27 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
       confirmText: 'تأكيد',
     );
     if (picked != null) {
-      final age = AppDateUtils.calculateAge(picked);
-      _ageYearsCtrl.text = '${age['years']!}';
       setState(() {
         _birthDate = picked;
+        _birthDisplayCtrl.text = AppDateUtils.formatDate(picked);
+        final age = AppDateUtils.calculateAge(picked);
         _ageYears = age['years']!;
         _ageMonths = age['months']!;
-        _birthDisplayCtrl.text = AppDateUtils.formatDate(picked);
+        _ageYearsCtrl.text = '$_ageYears';
       });
     }
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    if (!AppConfig.isOrthopedic) {
-      final text = _ageYearsCtrl.text.trim();
-      if (text.isEmpty) {
-        _ageYears = 0;
-        _ageMonths = 0;
-      } else {
-        _ageYears = int.tryParse(text) ?? 0;
-      }
+    final text = _ageYearsCtrl.text.trim();
+    if (text.isEmpty) {
+      _ageYears = 0;
+      _ageMonths = 0;
+    } else {
+      final parsed = int.tryParse(text) ?? 0;
+      if (parsed != _ageYears) _ageMonths = 0;
+      _ageYears = parsed;
     }
     setState(() => _isLoading = true);
     final repo = context.read<PatientRepository>();
@@ -163,42 +172,40 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
       birthDate: _birthDate?.toIso8601String(),
       ageYears: _ageYears,
       ageMonths: _ageMonths,
-      gender: _gender,
-      occupation: AppConfig.isOrthopedic
-          ? existing?.occupation
-          : (_occupationCtrl.text.trim().isEmpty ? null : _occupationCtrl.text.trim()),
+      gender: AppConfig.isGynecology ? 'أنثى' : _gender,
+      occupation: AppConfig.isEye
+          ? (_occupationCtrl.text.trim().isEmpty ? null : _occupationCtrl.text.trim())
+          : existing?.occupation,
       phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
-      alternatePhone: AppConfig.isOrthopedic
-          ? existing?.alternatePhone
-          : (_altPhoneCtrl.text.trim().isEmpty ? null : _altPhoneCtrl.text.trim()),
-      email: AppConfig.isOrthopedic
-          ? existing?.email
-          : (_emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim()),
-      address: AppConfig.isOrthopedic
-          ? existing?.address
-          : (_addressCtrl.text.trim().isEmpty ? null : _addressCtrl.text.trim()),
-      chronicDiseases: AppConfig.isOrthopedic
-          ? _nullIfEmpty(_medicalTextCtrl.text)
-          : (_chronicTags.isEmpty ? null : _chronicTags.join(', ')),
-      drugAllergies: AppConfig.isOrthopedic
-          ? existing?.drugAllergies
-          : (_allergyTags.isEmpty ? null : _allergyTags.join(', ')),
-      surgicalHistory: AppConfig.isOrthopedic
-          ? _nullIfEmpty(_surgicalTextCtrl.text)
-          : (_surgicalTags.isEmpty ? null : _surgicalTags.join(', ')),
-      familyHistory: AppConfig.isOrthopedic
-          ? existing?.familyHistory
-          : (_familyTags.isEmpty ? null : _familyTags.join(', ')),
-      notes: AppConfig.isOrthopedic ? _nullIfEmpty(_notesCtrl.text) : existing?.notes,
-      clinicBranch: AppConfig.isOrthopedic ? existing?.clinicBranch : _clinicBranch,
+      alternatePhone: AppConfig.isEye
+          ? (_altPhoneCtrl.text.trim().isEmpty ? null : _altPhoneCtrl.text.trim())
+          : existing?.alternatePhone,
+      email: AppConfig.isEye
+          ? (_emailCtrl.text.trim().isEmpty ? null : _emailCtrl.text.trim())
+          : existing?.email,
+      address: AppConfig.isEye
+          ? (_addressCtrl.text.trim().isEmpty ? null : _addressCtrl.text.trim())
+          : existing?.address,
+      chronicDiseases: AppConfig.isEye
+          ? (_chronicTags.isEmpty ? null : _chronicTags.join(', '))
+          : _nullIfEmpty(_medicalTextCtrl.text),
+      drugAllergies: AppConfig.isEye
+          ? (_allergyTags.isEmpty ? null : _allergyTags.join(', '))
+          : existing?.drugAllergies,
+      surgicalHistory: AppConfig.isEye
+          ? (_surgicalTags.isEmpty ? null : _surgicalTags.join(', '))
+          : _nullIfEmpty(_surgicalTextCtrl.text),
+      familyHistory: AppConfig.isEye
+          ? (_familyTags.isEmpty ? null : _familyTags.join(', '))
+          : existing?.familyHistory,
+      notes: AppConfig.isEye ? existing?.notes : _nullIfEmpty(_notesCtrl.text),
+      maritalStatus: AppConfig.isGynecology ? _maritalStatus : existing?.maritalStatus,
+      clinicBranch: AppConfig.isEye ? _clinicBranch : existing?.clinicBranch,
     );
 
     // حفظ الخيارات الجديدة
     final opts = context.read<OptionsRepository>();
-    if (AppConfig.isOrthopedic) {
-      opts.rememberList('medical_history', _medicalTextCtrl.text);
-      opts.rememberList('surgical_history', _surgicalTextCtrl.text);
-    } else {
+    if (AppConfig.isEye) {
       for (final t in _chronicTags) { opts.addOption('chronic', t); }
       for (final t in _allergyTags) { opts.addOption('allergy', t); }
       for (final t in _surgicalTags) { opts.addOption('surgical', t); }
@@ -272,7 +279,9 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
         key: _formKey,
         child: SingleChildScrollView(
           padding: EdgeInsets.all(24),
-          child: AppConfig.isOrthopedic
+          child: AppConfig.isGynecology
+              ? _buildGynecologyForm()
+              : AppConfig.isOrthopedic
               ? _buildOrthopedicForm()
               : Column(
             children: [
@@ -455,7 +464,6 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                         prefixIcon: Icons.phone_outlined,
                         keyboardType: TextInputType.phone,
                         hint: 'اختياري',
-                        validator: AppValidators.phone,
                       ),
                       const SizedBox(height: 12),
                       CustomTextField(
@@ -570,29 +578,6 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
     );
   }
 
-  Future<bool> _confirmDelete(String title, String message) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title,
-            style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
-        content: Text(message, style: const TextStyle(fontFamily: 'Cairo')),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('حذف',
-                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
-          ),
-        ],
-      ),
-    );
-    return ok == true;
-  }
-
   String? _nullIfEmpty(String value) {
     final text = value.trim();
     return text.isEmpty ? null : text;
@@ -628,34 +613,25 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'العمر',
-                          style: TextStyle(
-                              fontFamily: 'Cairo',
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600),
-                        ),
-                        const SizedBox(height: 6),
-                        Container(
-                          height: 48,
-                          alignment: Alignment.centerRight,
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          decoration: BoxDecoration(
-                            color: AppColors.background,
-                            borderRadius: BorderRadius.circular(8),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: Text(
-                            (_birthDate != null || _ageYears > 0 || _ageMonths > 0)
-                                ? AppDateUtils.formatAge(_ageYears, _ageMonths)
-                                : '-',
-                            style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
-                          ),
-                        ),
-                      ],
+                    child: CustomTextField(
+                      label: 'العمر (سنة)',
+                      controller: _ageYearsCtrl,
+                      prefixIcon: Icons.cake_outlined,
+                      keyboardType: TextInputType.number,
+                      hint: 'يدوياً',
+                      onChanged: (v) {
+                        final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
+                        if (digits != v) {
+                          _ageYearsCtrl.value = TextEditingValue(
+                            text: digits,
+                            selection:
+                                TextSelection.collapsed(offset: digits.length),
+                          );
+                          return;
+                        }
+                        _ageYears = int.tryParse(digits) ?? 0;
+                        _ageMonths = 0;
+                      },
                     ),
                   ),
                 ],
@@ -712,46 +688,22 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                 ],
               ),
               const SizedBox(height: 12),
-              Consumer<OptionsRepository>(
-                builder: (context, opts, child) {
-                  return Column(
-                    children: [
-                      SuggestionTextField(
-                        label: 'سوابق مرضية',
-                        controller: _medicalTextCtrl,
-                        suggestions: opts.getOptions('medical_history'),
-                        prefixIcon: Icons.medical_information_outlined,
-                        hint: 'اكتب السوابق المرضية، وستُحفظ كاقتراح',
-                        maxLines: 2,
-                        onDelete: (value) =>
-                            opts.deleteOption('medical_history', value),
-                        onDeleteAll: () async {
-                          if (await _confirmDelete(
-                              'حذف الاقتراحات', 'هل تريد حذف كل اقتراحات السوابق المرضية؟')) {
-                            await opts.clearCategory('medical_history');
-                          }
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      SuggestionTextField(
-                        label: 'سوابق جراحية',
-                        controller: _surgicalTextCtrl,
-                        suggestions: opts.getOptions('surgical_history'),
-                        prefixIcon: Icons.local_hospital_outlined,
-                        hint: 'اكتب السوابق الجراحية، وستُحفظ كاقتراح',
-                        maxLines: 2,
-                        onDelete: (value) =>
-                            opts.deleteOption('surgical_history', value),
-                        onDeleteAll: () async {
-                          if (await _confirmDelete(
-                              'حذف الاقتراحات', 'هل تريد حذف كل اقتراحات السوابق الجراحية؟')) {
-                            await opts.clearCategory('surgical_history');
-                          }
-                        },
-                      ),
-                    ],
-                  );
-                },
+              CustomTextField(
+                label: 'سوابق مرضية',
+                controller: _medicalTextCtrl,
+                prefixIcon: Icons.medical_information_outlined,
+                hint: 'اكتب السوابق المرضية',
+                isMultiline: true,
+                maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'سوابق جراحية',
+                controller: _surgicalTextCtrl,
+                prefixIcon: Icons.local_hospital_outlined,
+                hint: 'اكتب السوابق الجراحية',
+                isMultiline: true,
+                maxLines: 2,
               ),
               const SizedBox(height: 12),
               CustomTextField(
@@ -760,7 +712,6 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                 prefixIcon: Icons.phone,
                 keyboardType: TextInputType.phone,
                 hint: 'اختياري',
-                validator: AppValidators.phone,
               ),
               const SizedBox(height: 12),
               CustomTextField(
@@ -778,6 +729,175 @@ class _AddEditPatientScreenState extends State<AddEditPatientScreen> {
                 Expanded(
                   child: CustomButton(
                     text: _isEdit ? 'حفظ التعديلات' : 'إضافة المريض',
+                    onPressed: _isLoading ? null : _save,
+                    isLoading: _isLoading,
+                    isFullWidth: true,
+                    icon: Icons.save,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: CustomButton(
+                    text: 'إلغاء',
+                    onPressed: () => Navigator.pop(context),
+                    type: ButtonType.secondary,
+                    isFullWidth: true,
+                    isOutlined: true,
+                    icon: Icons.close,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildGynecologyForm() {
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 760),
+        child: Column(
+          children: [
+            _section('بيانات المريضة', Icons.person_outline, [
+              CustomTextField(
+                label: 'الاسم',
+                controller: _nameCtrl,
+                isRequired: true,
+                prefixIcon: Icons.person,
+                validator: (v) => AppValidators.required(v, 'الاسم'),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 2,
+                    child: CustomTextField(
+                      label: 'المواليد',
+                      controller: _birthDisplayCtrl,
+                      readOnly: true,
+                      onTap: _pickDate,
+                      prefixIcon: Icons.calendar_today,
+                      hint: 'اختياري',
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: CustomTextField(
+                      label: 'العمر',
+                      controller: _ageYearsCtrl,
+                      prefixIcon: Icons.cake_outlined,
+                      keyboardType: TextInputType.number,
+                      hint: 'يدوياً',
+                      onChanged: (v) {
+                        final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
+                        if (digits != v) {
+                          _ageYearsCtrl.value = TextEditingValue(
+                            text: digits,
+                            selection:
+                                TextSelection.collapsed(offset: digits.length),
+                          );
+                          return;
+                        }
+                        _ageYears = int.tryParse(digits) ?? 0;
+                        _ageMonths = 0;
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'الوضع العائلي',
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: ['متزوجة', 'عزباء'].map((status) {
+                  final selected = _maritalStatus == status;
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: GestureDetector(
+                      onTap: () => setState(() {
+                        _maritalStatus = selected ? null : status;
+                      }),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 150),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: selected ? AppColors.primary : Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: selected
+                                ? AppColors.primary
+                                : AppColors.border,
+                            width: selected ? 2 : 1,
+                          ),
+                        ),
+                        child: Text(
+                          status,
+                          style: TextStyle(
+                            fontFamily: 'Cairo',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: selected
+                                ? Colors.white
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'سوابق مرضية',
+                controller: _medicalTextCtrl,
+                prefixIcon: Icons.medical_information_outlined,
+                hint: 'اختياري',
+                isMultiline: true,
+                maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'سوابق جراحية',
+                controller: _surgicalTextCtrl,
+                prefixIcon: Icons.local_hospital_outlined,
+                hint: 'اختياري',
+                isMultiline: true,
+                maxLines: 2,
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'هاتف',
+                controller: _phoneCtrl,
+                prefixIcon: Icons.phone,
+                keyboardType: TextInputType.phone,
+                hint: 'اختياري',
+              ),
+              const SizedBox(height: 12),
+              CustomTextField(
+                label: 'ملاحظات',
+                controller: _notesCtrl,
+                prefixIcon: Icons.notes_outlined,
+                isMultiline: true,
+                maxLines: 3,
+                hint: 'اختياري',
+              ),
+            ]),
+            const SizedBox(height: 24),
+            Row(
+              children: [
+                Expanded(
+                  child: CustomButton(
+                    text: _isEdit ? 'حفظ التعديلات' : 'إضافة المريضة',
                     onPressed: _isLoading ? null : _save,
                     isLoading: _isLoading,
                     isFullWidth: true,

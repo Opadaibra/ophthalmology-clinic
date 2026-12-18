@@ -2,6 +2,7 @@
 REM Build a Windows app for one clinic type:
 REM   build_windows.bat eye
 REM   build_windows.bat ortho
+REM   build_windows.bat gyn
 setlocal
 set CLINIC=%~1
 if "%CLINIC%"=="" set CLINIC=eye
@@ -9,11 +10,14 @@ if "%CLINIC%"=="" set CLINIC=eye
 if /I "%CLINIC%"=="ortho" (
   set EXE_NAME=orthopedic_clinic
   set DART_CLINIC=ortho
+) else if /I "%CLINIC%"=="gyn" (
+  set EXE_NAME=gynecology_clinic
+  set DART_CLINIC=gyn
 ) else if /I "%CLINIC%"=="eye" (
   set EXE_NAME=eye_clinic
   set DART_CLINIC=eye
 ) else (
-  echo Use: build_windows.bat eye    or    build_windows.bat ortho
+  echo Use: build_windows.bat eye    or    build_windows.bat ortho    or    build_windows.bat gyn
   exit /b 1
 )
 

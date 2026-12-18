@@ -49,7 +49,45 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text('${AppConfig.isOrthopedic ? 'تفاصيل المعاينة' : 'تفاصيل الفحص'} - ${widget.patient.fullName}'),
+        toolbarHeight: AppConfig.isGynecology ? 92 : kToolbarHeight,
+        title: AppConfig.isGynecology
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'تفاصيل المعاينة',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 14,
+                      height: 1.2,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    widget.patient.fullName,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      height: 1.2,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    widget.patient.resolvedAgeDisplay.isEmpty
+                        ? 'العمر غير محدد'
+                        : widget.patient.resolvedAgeDisplay,
+                    style: const TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 12,
+                      height: 1.2,
+                      color: Colors.white70,
+                    ),
+                  ),
+                ],
+              )
+            : Text(
+                '${AppConfig.isEye ? 'تفاصيل الفحص' : 'تفاصيل المعاينة'} - ${widget.patient.fullName}'),
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
         elevation: 0,
@@ -94,8 +132,10 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
       ),
       body: SingleChildScrollView(
         padding: EdgeInsets.all(20),
-        child: AppConfig.isOrthopedic
-            ? _buildOrthopedicDetails(e)
+        child: AppConfig.isGynecology
+            ? _buildGynecologyDetails(e, prescriptions)
+            : AppConfig.isOrthopedic
+            ? _buildOrthopedicDetails(e, prescriptions)
             : Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -123,7 +163,8 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
     );
   }
 
-  Widget _buildOrthopedicDetails(ExaminationModel e) {
+  Widget _buildOrthopedicDetails(
+      ExaminationModel e, List<PrescriptionModel> prescriptions) {
     final date = DateTime.tryParse(e.examinationDate);
     final rows = <MapEntry<String, String>>[
       if (e.chiefComplaint?.isNotEmpty == true)
@@ -206,6 +247,111 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                     Text(
                       row.value,
                       style: const TextStyle(fontFamily: 'Cairo', fontSize: 14, height: 1.6),
+                    ),
+                  ],
+                ),
+              ),
+            )),
+        if (prescriptions.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _buildPrescriptionCard(prescriptions),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildGynecologyDetails(
+      ExaminationModel e, List<PrescriptionModel> prescriptions) {
+    String? dateText(String? iso) {
+      final parsed = AppDateUtils.parseIso(iso);
+      if (parsed == null) return null;
+      return AppDateUtils.formatDate(parsed);
+    }
+
+    final rows = <MapEntry<String, String>>[
+      if (e.chiefComplaint?.isNotEmpty == true)
+        MapEntry('سبب الزيارة', e.chiefComplaint!),
+      if (e.vaginalDeliveries != null || e.cesareanDeliveries != null)
+        MapEntry('عدد الولادات', '${e.deliveryCount}'),
+      if (e.cesareanDeliveries != null) MapEntry('قيصري', '${e.cesareanDeliveries}'),
+      if (e.vaginalDeliveries != null) MapEntry('طبيعي', '${e.vaginalDeliveries}'),
+      if (e.miscarriages != null) MapEntry('عدد الإسقاطات', '${e.miscarriages}'),
+      if (e.radiologyExam?.isNotEmpty == true) MapEntry('الإيكو', e.radiologyExam!),
+      if (e.menstrualPattern?.isNotEmpty == true)
+        MapEntry('الفحص النسائي', e.menstrualPattern!),
+      if (dateText(e.lmpDate) != null) MapEntry('LMP', dateText(e.lmpDate)!),
+      if (dateText(e.eddDate) != null) MapEntry('EDD', dateText(e.eddDate)!),
+      if (e.treatment?.isNotEmpty == true) MapEntry('الخطة العلاجية', e.treatment!),
+      if (e.notes?.isNotEmpty == true) MapEntry('ملاحظات', e.notes!),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _labeledVisit(e, rows),
+        if (prescriptions.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          _buildPrescriptionCard(prescriptions),
+        ],
+      ],
+    );
+  }
+
+  Widget _labeledVisit(ExaminationModel e, List<MapEntry<String, String>> rows) {
+    final date = DateTime.tryParse(e.examinationDate);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(12),
+            boxShadow: const [
+              BoxShadow(color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+            ],
+          ),
+          child: Text(
+            date == null ? e.examinationDate : AppDateUtils.formatArabicDate(date),
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.primary,
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        ...rows.map((row) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  boxShadow: const [
+                    BoxShadow(
+                        color: AppColors.shadow, blurRadius: 4, offset: Offset(0, 2))
+                  ],
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      row.key,
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      row.value,
+                      style: const TextStyle(
+                          fontFamily: 'Cairo', fontSize: 14, height: 1.6),
                     ),
                   ],
                 ),
@@ -525,6 +671,12 @@ class _ExaminationDetailsScreenState extends State<ExaminationDetailsScreen> {
                                 fontFamily: 'Cairo',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w700)),
+                        if (p.category?.isNotEmpty == true)
+                          Text(p.category!,
+                              style: TextStyle(
+                                  fontFamily: 'Cairo',
+                                  fontSize: 12,
+                                  color: AppColors.textSecondary)),
                         if (p.dosage?.isNotEmpty == true)
                           Text('الجرعة: ${p.dosage}',
                               style: TextStyle(

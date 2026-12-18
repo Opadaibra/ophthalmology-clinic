@@ -23,7 +23,33 @@ class PdfGenerator {
         textDirection: pw.TextDirection.rtl,
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
         header: (context) => _buildHeader(doctor, 'سجل المريض'),
-        build: (context) => AppConfig.isOrthopedic
+        build: (context) => AppConfig.isGynecology
+            ? [
+                _buildSectionTitle('البيانات الشخصية', fontBold),
+                _buildRow(
+                  'الاسم:',
+                  patient.fullName,
+                  'العمر:',
+                  patient.ageYears == 0 && patient.ageMonths == 0
+                      ? '-'
+                      : AppDateUtils.formatAge(patient.ageYears, patient.ageMonths),
+                ),
+                _buildRow(
+                  'تاريخ الميلاد:',
+                  patient.birthDate != null
+                      ? AppDateUtils.formatDate(AppDateUtils.parseIso(patient.birthDate!))
+                      : '-',
+                  'الوضع العائلي:',
+                  patient.maritalStatus ?? '-',
+                ),
+                _buildFullRow('الهاتف:', patient.phone ?? '-'),
+                pw.SizedBox(height: 20),
+                _buildSectionTitle('السوابق والملاحظات', fontBold),
+                _buildFullRow('سوابق مرضية:', patient.chronicDiseases ?? 'لا يوجد'),
+                _buildFullRow('سوابق جراحية:', patient.surgicalHistory ?? 'لا يوجد'),
+                _buildFullRow('ملاحظات:', patient.notes ?? 'لا يوجد'),
+              ]
+            : AppConfig.isOrthopedic
             ? [
                 _buildSectionTitle('البيانات الشخصية', fontBold),
                 _buildRow('الاسم:', patient.fullName, 'العمر:', AppDateUtils.formatAge(patient.ageYears, patient.ageMonths)),
@@ -82,9 +108,15 @@ class PdfGenerator {
         theme: pw.ThemeData.withFont(base: font, bold: fontBold),
         header: (context) => _buildHeader(
           doctor,
-          AppConfig.isOrthopedic ? 'تقرير المعاينة' : 'تقرير فحص عيون',
+          AppConfig.isGynecology
+              ? 'تقرير معاينة نساء'
+              : AppConfig.isOrthopedic
+                  ? 'تقرير المعاينة'
+                  : 'تقرير فحص عيون',
         ),
-        build: (context) => AppConfig.isOrthopedic
+        build: (context) => AppConfig.isGynecology
+            ? _gynecologyExamSections(patient, exam, fontBold, prescriptions)
+            : AppConfig.isOrthopedic
             ? [
                 _buildRow(
                   'اسم المريض:',
@@ -205,6 +237,62 @@ class PdfGenerator {
       onLayout: (PdfPageFormat format) async => pdf.save(),
       name: 'Exam_${patient.fullName}_${exam.examinationDate.substring(0, 10)}.pdf',
     );
+  }
+
+  static List<pw.Widget> _gynecologyExamSections(
+      PatientModel patient,
+      ExaminationModel exam,
+      pw.Font fontBold,
+      List<PrescriptionModel> prescriptions) {
+    String? dateText(String? iso) {
+      final parsed = AppDateUtils.parseIso(iso);
+      if (parsed == null) return null;
+      return AppDateUtils.formatDate(parsed);
+    }
+
+    pw.Widget block(String title, String value) => pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            _buildSectionTitle(title, fontBold),
+            pw.Text(value),
+            pw.SizedBox(height: 12),
+          ],
+        );
+
+    return [
+      _buildRow(
+        'اسم المريضة:',
+        patient.fullName,
+        'التاريخ:',
+        AppDateUtils.formatArabicDate(AppDateUtils.parseIso(exam.examinationDate)),
+      ),
+      pw.Divider(),
+      pw.SizedBox(height: 10),
+      if (exam.chiefComplaint?.isNotEmpty == true)
+        block('سبب الزيارة', exam.chiefComplaint!),
+      if (exam.vaginalDeliveries != null || exam.cesareanDeliveries != null)
+        block('عدد الولادات', '${exam.deliveryCount}'),
+      if (exam.cesareanDeliveries != null)
+        block('قيصري', '${exam.cesareanDeliveries}'),
+      if (exam.vaginalDeliveries != null) block('طبيعي', '${exam.vaginalDeliveries}'),
+      if (exam.miscarriages != null) block('عدد الإسقاطات', '${exam.miscarriages}'),
+      if (exam.radiologyExam?.isNotEmpty == true) block('الإيكو', exam.radiologyExam!),
+      if (exam.menstrualPattern?.isNotEmpty == true)
+        block('الفحص النسائي', exam.menstrualPattern!),
+      if (prescriptions.isNotEmpty)
+        block(
+          'الأدوية',
+          prescriptions
+              .map((p) => p.category == null || p.category!.isEmpty
+                  ? '• ${p.drugName}'
+                  : '• ${p.category}: ${p.drugName}')
+              .join('\n'),
+        ),
+      if (dateText(exam.lmpDate) != null) block('LMP', dateText(exam.lmpDate)!),
+      if (dateText(exam.eddDate) != null) block('EDD', dateText(exam.eddDate)!),
+      if (exam.treatment?.isNotEmpty == true) block('الخطة العلاجية', exam.treatment!),
+      if (exam.notes?.isNotEmpty == true) block('ملاحظات', exam.notes!),
+    ];
   }
 
   static pw.Widget _buildHeader(DoctorModel? doctor, String title) {

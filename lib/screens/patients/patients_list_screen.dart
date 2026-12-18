@@ -40,7 +40,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
     await context.read<PatientRepository>().loadAllPatients(
           limit: _pageSize,
           offset: _currentPage * _pageSize,
-          clinicBranch: AppConfig.isOrthopedic ? null : _branchFilter,
+          clinicBranch: AppConfig.isEye ? _branchFilter : null,
         );
     if (mounted) {
       setState(() {
@@ -61,7 +61,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
     if (mounted) {
       setState(() {
         final results = context.read<PatientRepository>().searchResults;
-        _displayList = (_branchFilter == null || AppConfig.isOrthopedic)
+        _displayList = (_branchFilter == null || !AppConfig.isEye)
             ? results
             : results.where((p) => p.clinicBranch == _branchFilter).toList();
       });
@@ -77,9 +77,9 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            AppConfig.isOrthopedic
-                ? 'لا توجد معاينة سابقة لهذا المريض'
-                : 'لا يوجد فحص سابق لهذا المريض',
+            AppConfig.isEye
+                ? 'لا يوجد فحص سابق لهذا المريض'
+                : 'لا توجد معاينة سابقة لهذا المريض',
             style: const TextStyle(fontFamily: 'Cairo'),
           ),
         ),
@@ -207,7 +207,7 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
               ],
             ),
           ),
-          if (!AppConfig.isOrthopedic)
+          if (AppConfig.isEye)
             Container(
               color: Colors.white,
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
@@ -304,8 +304,8 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                 _headerCell('الاسم الكامل', flex: 3),
                 _headerCell('الهاتف', flex: 2),
                 _headerCell('العمر', flex: 1),
-                _headerCell('الجنس', flex: 1),
-                if (!AppConfig.isOrthopedic) _headerCell('العيادة', flex: 2),
+                _headerCell(AppConfig.isGynecology ? 'الوضع' : 'الجنس', flex: 1),
+                if (AppConfig.isEye) _headerCell('العيادة', flex: 2),
                 _headerCell('إجراءات', flex: 3),
               ],
             ),
@@ -335,9 +335,21 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                       _dataCell('${i + 1 + (_currentPage * _pageSize)}', flex: 1),
                       _dataCell(p.fullName, flex: 3, bold: true),
                       _dataCell(p.phone ?? '-', flex: 2),
-                      _dataCell(p.ageDisplay, flex: 1),
-                      _dataCell(p.gender, flex: 1),
-                      if (!AppConfig.isOrthopedic) _branchCell(p),
+                      _dataCell(
+                        AppConfig.isGynecology
+                            ? (p.resolvedAgeDisplay.isEmpty
+                                ? '-'
+                                : p.resolvedAgeDisplay)
+                            : p.ageDisplay,
+                        flex: 1,
+                      ),
+                      _dataCell(
+                        AppConfig.isGynecology
+                            ? (p.maritalStatus ?? '-')
+                            : p.gender,
+                        flex: 1,
+                      ),
+                      if (AppConfig.isEye) _branchCell(p),
                       Expanded(
                         flex: 3,
                         child: Padding(
@@ -347,9 +359,9 @@ class _PatientsListScreenState extends State<PatientsListScreen> {
                             children: [
                               _actionBtn(
                                 Icons.edit_note_outlined,
-                                AppConfig.isOrthopedic
-                                    ? 'تعديل آخر معاينة'
-                                    : 'تعديل آخر فحص',
+                                AppConfig.isEye
+                                    ? 'تعديل آخر فحص'
+                                    : 'تعديل آخر معاينة',
                                 AppColors.primary,
                                 () => _editLastExam(p),
                               ),

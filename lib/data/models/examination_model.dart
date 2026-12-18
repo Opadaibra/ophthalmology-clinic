@@ -69,6 +69,12 @@ class ExaminationModel {
   final String? retinaVesselsOd;
   final String? retinaVesselsOs;
   final String? notes;
+  final int? vaginalDeliveries;
+  final int? cesareanDeliveries;
+  final int? miscarriages;
+  final String? menstrualPattern;
+  final String? lmpDate;
+  final String? eddDate;
   final String? eyeMovements;
   final String? eyeMovementsNote;
   final String? eyelidsOd;
@@ -157,6 +163,12 @@ class ExaminationModel {
     this.retinaVesselsOd,
     this.retinaVesselsOs,
     this.notes,
+    this.vaginalDeliveries,
+    this.cesareanDeliveries,
+    this.miscarriages,
+    this.menstrualPattern,
+    this.lmpDate,
+    this.eddDate,
     this.eyeMovements,
     this.eyeMovementsNote,
     this.eyelidsOd,
@@ -245,6 +257,12 @@ class ExaminationModel {
       'retina_vessels_od': retinaVesselsOd,
       'retina_vessels_os': retinaVesselsOs,
       'notes': notes,
+      'vaginal_deliveries': vaginalDeliveries,
+      'cesarean_deliveries': cesareanDeliveries,
+      'miscarriages': miscarriages,
+      'menstrual_pattern': menstrualPattern,
+      'lmp_date': lmpDate,
+      'edd_date': eddDate,
       'eye_movements': eyeMovements,
       'eye_movements_note': eyeMovementsNote,
       'eyelids_od': eyelidsOd,
@@ -333,6 +351,12 @@ class ExaminationModel {
       retinaVesselsOd: map['retina_vessels_od'] as String?,
       retinaVesselsOs: map['retina_vessels_os'] as String?,
       notes: map['notes'] as String?,
+      vaginalDeliveries: (map['vaginal_deliveries'] as num?)?.toInt(),
+      cesareanDeliveries: (map['cesarean_deliveries'] as num?)?.toInt(),
+      miscarriages: (map['miscarriages'] as num?)?.toInt(),
+      menstrualPattern: map['menstrual_pattern'] as String?,
+      lmpDate: map['lmp_date'] as String?,
+      eddDate: map['edd_date'] as String?,
       eyeMovements: map['eye_movements'] as String?,
       eyeMovementsNote: map['eye_movements_note'] as String?,
       eyelidsOd: map['eyelids_od'] as String?,
@@ -421,6 +445,12 @@ class ExaminationModel {
     String? retinaVesselsOd,
     String? retinaVesselsOs,
     String? notes,
+    int? vaginalDeliveries,
+    int? cesareanDeliveries,
+    int? miscarriages,
+    String? menstrualPattern,
+    String? lmpDate,
+    String? eddDate,
     String? eyeMovements,
     String? eyeMovementsNote,
     String? eyelidsOd,
@@ -507,6 +537,12 @@ class ExaminationModel {
       retinaVesselsOd: retinaVesselsOd ?? this.retinaVesselsOd,
       retinaVesselsOs: retinaVesselsOs ?? this.retinaVesselsOs,
       notes: notes ?? this.notes,
+      vaginalDeliveries: vaginalDeliveries ?? this.vaginalDeliveries,
+      cesareanDeliveries: cesareanDeliveries ?? this.cesareanDeliveries,
+      miscarriages: miscarriages ?? this.miscarriages,
+      menstrualPattern: menstrualPattern ?? this.menstrualPattern,
+      lmpDate: lmpDate ?? this.lmpDate,
+      eddDate: eddDate ?? this.eddDate,
       eyeMovements: eyeMovements ?? this.eyeMovements,
       eyeMovementsNote: eyeMovementsNote ?? this.eyeMovementsNote,
       eyelidsOd: eyelidsOd ?? this.eyelidsOd,
@@ -531,4 +567,7 @@ class ExaminationModel {
       patientName: patientName ?? this.patientName,
     );
   }
+
+  int get deliveryCount =>
+      (vaginalDeliveries ?? 0) + (cesareanDeliveries ?? 0);
 }

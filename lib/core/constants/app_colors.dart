@@ -53,6 +53,28 @@ class AppColors {
   static Color odColor = const Color(0xFF1A5276);
   static Color osColor = const Color(0xFF1A8754);
 
+  static void applyGynecologyPalette() {
+    primary = const Color(0xFFC45C78);
+    primaryLight = const Color(0xFFE7A0B4);
+    primaryVeryLight = const Color(0xFFF8E8EE);
+    primaryDark = const Color(0xFF8A3A52);
+    background = const Color(0xFFFBF6F4);
+    sidebarBackground = const Color(0xFF8A3A52);
+    odColor = const Color(0xFFC45C78);
+    osColor = const Color(0xFF8A3A52);
+  }
+
+  static void applyOrthopedicPalette() {
+    primary = const Color(0xFF1A5276);
+    primaryLight = const Color(0xFF2E86C1);
+    primaryVeryLight = const Color(0xFFD4E6F1);
+    primaryDark = const Color(0xFF154360);
+    background = const Color(0xFFF4F6F7);
+    sidebarBackground = const Color(0xFF1A2B3C);
+    odColor = const Color(0xFF1A5276);
+    osColor = const Color(0xFF1A8754);
+  }
+
   static void applyEyePalette() {
     primary = const Color(0xFF0C3A36);
     primaryLight = const Color(0xFF1A5C56);

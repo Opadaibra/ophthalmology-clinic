@@ -8,11 +8,15 @@ import '../data/repositories/options_repository.dart';
 class PrescriptionWidget extends StatefulWidget {
   final List<PrescriptionModel> prescriptions;
   final Function(List<PrescriptionModel>) onChanged;
+  final List<String>? categories;
+  final bool canAddCategory;
 
   const PrescriptionWidget({
     super.key,
     required this.prescriptions,
     required this.onChanged,
+    this.categories,
+    this.canAddCategory = false,
   });
 
   @override
@@ -21,6 +25,7 @@ class PrescriptionWidget extends StatefulWidget {
 
 class _PrescriptionWidgetState extends State<PrescriptionWidget> {
   late List<PrescriptionModel> _items;
+  List<String> _activeCategories = ExaminationConstants.medicineCategories;
 
   @override
   void initState() {
@@ -38,12 +43,14 @@ class _PrescriptionWidgetState extends State<PrescriptionWidget> {
 
   void _emit() => widget.onChanged(List<PrescriptionModel>.from(_items));
 
+  bool _isKnownCategory(String? category) {
+    return category != null &&
+        category.isNotEmpty &&
+        _activeCategories.contains(category);
+  }
+
   bool _matchesCategory(String? itemCategory, String category) {
-    if (category.isEmpty) {
-      return itemCategory == null ||
-          itemCategory.isEmpty ||
-          !ExaminationConstants.medicineCategories.contains(itemCategory);
-    }
+    if (category.isEmpty) return !_isKnownCategory(itemCategory);
     return itemCategory == category;
   }
 
@@ -128,28 +135,134 @@ class _PrescriptionWidgetState extends State<PrescriptionWidget> {
     if (!_selected(category, name)) _toggle(category, name);
   }
 
+  Future<void> _addCategory() async {
+    final ctrl = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إضافة تصنيف',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          style: const TextStyle(fontFamily: 'Cairo'),
+          decoration: const InputDecoration(
+            hintText: 'اسم التصنيف',
+            hintStyle: TextStyle(fontFamily: 'Cairo'),
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+            child: const Text('إضافة', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+        ],
+      ),
+    );
+    final trimmed = name?.trim() ?? '';
+    if (trimmed.isEmpty || !mounted) return;
+    if (_activeCategories.contains(trimmed)) return;
+    await context
+        .read<OptionsRepository>()
+        .addOption(ExaminationConstants.medicineCategoriesKey, trimmed);
+  }
+
+  Future<void> _deleteCategory(String category) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف التصنيف',
+            style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w700)),
+        content: Text(
+          'هل تريد حذف تصنيف "$category" والأدوية التي بداخله؟',
+          style: const TextStyle(fontFamily: 'Cairo'),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(fontFamily: 'Cairo')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('حذف',
+                style: TextStyle(fontFamily: 'Cairo', color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _items.removeWhere((p) => p.category == category));
+    _emit();
+    final opts = context.read<OptionsRepository>();
+    await opts.deleteOption(ExaminationConstants.medicineCategoriesKey, category);
+    await opts.deleteDrugsInCategory(category);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Consumer<OptionsRepository>(
       builder: (context, opts, _) {
+        final defaults =
+            widget.categories ?? ExaminationConstants.medicineCategories;
+        final custom = widget.canAddCategory
+            ? opts
+                .getOptions(ExaminationConstants.medicineCategoriesKey)
+                .where((name) => !defaults.contains(name))
+                .toList()
+            : const <String>[];
+        _activeCategories = [...defaults, ...custom];
         final extras = opts.uncategorizedDrugs;
-        final hasLoose = _items.any((p) =>
-            p.category == null ||
-            p.category!.isEmpty ||
-            !ExaminationConstants.medicineCategories.contains(p.category));
+        final hasLoose = _items.any((p) => !_isKnownCategory(p.category));
         return Column(
           children: [
-            for (final category in ExaminationConstants.medicineCategories)
+            if (widget.canAddCategory && _activeCategories.isEmpty)
+              const Padding(
+                padding: EdgeInsets.only(bottom: 8),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: Text(
+                    'لا توجد أصناف بعد. أضيفي صنفاً ثم أضيفي الأدوية من داخله.',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontSize: 13,
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
+                ),
+              ),
+            for (final category in _activeCategories)
               _panel(
                 category,
                 ExaminationConstants.medicineCategoryTitle(category),
                 opts.drugsIn(category).map((d) => d.name).toList(),
+                removable: custom.contains(category),
               ),
             if (extras.isNotEmpty || hasLoose)
               _panel(
                 '',
                 'غير مصنّف',
                 extras.map((d) => d.name).toList(),
+              ),
+            if (widget.canAddCategory)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _addCategory,
+                  icon: Icon(Icons.add, color: AppColors.primary, size: 18),
+                  label:  Text(
+                    'إضافة تصنيف',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.primary,
+                    ),
+                  ),
+                ),
               ),
           ],
         );
@@ -160,13 +273,14 @@ class _PrescriptionWidgetState extends State<PrescriptionWidget> {
   Widget _panel(
     String category,
     String title,
-    List<String> names,
-  ) {
+    List<String> names, {
+    bool removable = false,
+  }) {
     final selected = _items.where((p) {
       if (category.isEmpty) {
         return p.category == null ||
             p.category!.isEmpty ||
-            !ExaminationConstants.medicineCategories.contains(p.category);
+            !_activeCategories.contains(p.category);
       }
       return p.category == category;
     }).toList();
@@ -210,6 +324,13 @@ class _PrescriptionWidgetState extends State<PrescriptionWidget> {
                     style: const TextStyle(
                         fontFamily: 'Cairo', color: Colors.white, fontSize: 12),
                   ),
+                ),
+              if (removable)
+                IconButton(
+                  tooltip: 'حذف التصنيف',
+                  onPressed: () => _deleteCategory(category),
+                  icon: const Icon(Icons.delete_outline,
+                      size: 18, color: AppColors.danger),
                 ),
               const Icon(Icons.expand_more),
             ],

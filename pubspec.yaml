@@ -52,11 +52,12 @@ flutter:
     - assets/icon.png
     - assets/eye_icon.png
     - assets/brand/clinic_card.png
+    - assets/Mother and Baby Healthcare Emblem.png
 
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: "assets/icon.png"
   windows:
-    generate: true
+    generate: false
     image_path: "assets/icon.png"

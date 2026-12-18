@@ -8,14 +8,7 @@ class AppValidators {
     return null;
   }
 
-  static String? phone(String? value) {
-    if (value == null || value.trim().isEmpty) return null;
-    final cleaned = value.replaceAll(RegExp(r'\s|-'), '');
-    if (!RegExp(r'^\d{9,15}$').hasMatch(cleaned)) {
-      return 'رقم الجوال غير صحيح';
-    }
-    return null;
-  }
+  static String? phone(String? _) => null;
 
   static String? email(String? value) {
     if (value == null || value.trim().isEmpty) return null;

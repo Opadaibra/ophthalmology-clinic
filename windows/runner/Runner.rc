@@ -97,6 +97,13 @@ BEGIN
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
             VALUE "OriginalFilename", "orthopedic_clinic.exe" "\0"
             VALUE "ProductName", "Malik" "\0"
+#elif defined(CLINIC_GYN)
+            VALUE "FileDescription", "عيادة النساء والتوليد" "\0"
+            VALUE "FileVersion", VERSION_AS_STRING "\0"
+            VALUE "InternalName", "gynecology_clinic" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
+            VALUE "OriginalFilename", "gynecology_clinic.exe" "\0"
+            VALUE "ProductName", "عيادة النساء والتوليد" "\0"
 #else
             VALUE "FileDescription", "إدارة العيادة العينية" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"

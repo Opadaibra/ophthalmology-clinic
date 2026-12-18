@@ -24,6 +24,10 @@ if(BINARY_NAME STREQUAL "orthopedic_clinic")
   set_property(SOURCE Runner.rc APPEND PROPERTY COMPILE_DEFINITIONS "CLINIC_ORTHO")
 endif()
 
+if(BINARY_NAME STREQUAL "gynecology_clinic")
+  set_property(SOURCE Runner.rc APPEND PROPERTY COMPILE_DEFINITIONS "CLINIC_GYN")
+endif()
+
 # Add preprocessor definitions for the build version.
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION=\"${FLUTTER_VERSION}\"")
 target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_MAJOR=${FLUTTER_VERSION_MAJOR}")

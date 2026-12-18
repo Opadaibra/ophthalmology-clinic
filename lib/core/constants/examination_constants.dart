@@ -96,6 +96,16 @@ class ExaminationConstants {
     'صادات جهازية',
   ];
 
+  static const List<String> orthoMedicineCategories = [
+    'متمم غذائي',
+    'NSAIDs',
+    'صادات',
+    'كريمات',
+    'أخرى',
+  ];
+
+  static const String medicineCategoriesKey = 'medicine_categories';
+
   static String medicineCategoryTitle(String category) {
     if (category == 'صادات') return 'صادات (مضادات حيوية)';
     return category;
